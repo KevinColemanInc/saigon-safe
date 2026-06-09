@@ -4,10 +4,8 @@ import { By } from "@angular/platform-browser";
 import { mock } from "jest-mock-extended";
 import { BehaviorSubject, Observable, of } from "rxjs";
 
-import { AccountService, Account } from "@bitwarden/common/auth/abstractions/account.service";
 import { BadgeSettingsServiceAbstraction } from "@bitwarden/common/autofill/services/badge-settings.service";
 import { DomainSettingsService } from "@bitwarden/common/autofill/services/domain-settings.service";
-import { BillingAccountProfileStateService } from "@bitwarden/common/billing/abstractions";
 import { FeatureFlag, FeatureFlagValueType } from "@bitwarden/common/enums/feature-flag.enum";
 import { AnimationControlService } from "@bitwarden/common/platform/abstractions/animation-control.service";
 import { ConfigService } from "@bitwarden/common/platform/abstractions/config/config.service";
@@ -69,7 +67,6 @@ describe("AppearanceComponent", () => {
   const enableCompactMode$ = new BehaviorSubject<boolean>(false);
   const showQuickCopyActions$ = new BehaviorSubject<boolean>(false);
   const featureFlag$ = new BehaviorSubject<boolean>(false);
-  const hasPremiumFromAnySource$ = new BehaviorSubject<boolean>(false);
   const setSelectedTheme = jest.fn().mockResolvedValue(undefined);
   const setSelectedPalette = jest.fn().mockResolvedValue(undefined);
   const setShowFavicons = jest.fn().mockResolvedValue(undefined);
@@ -147,20 +144,6 @@ describe("AppearanceComponent", () => {
             showAtRiskPasswordNotifications$: of(true),
             setClickItemsToAutofillVaultView,
             setShowAtRiskPasswordNotifications,
-          },
-        },
-        {
-          provide: AccountService,
-          useValue: {
-            activeAccount$: new BehaviorSubject({
-              id: "test-user-id",
-            } as Account),
-          },
-        },
-        {
-          provide: BillingAccountProfileStateService,
-          useValue: {
-            hasPremiumFromAnySource$: jest.fn().mockReturnValue(hasPremiumFromAnySource$),
           },
         },
       ],
@@ -292,20 +275,7 @@ describe("AppearanceComponent", () => {
       expect(setShowAtRiskPasswordNotifications).toHaveBeenCalledWith(false);
     });
 
-    it("shows the showAtRiskNotifications checkbox only for premium users", async () => {
-      hasPremiumFromAnySource$.next(true);
-      fixture.detectChanges();
-      await fixture.whenStable();
-      fixture.detectChanges();
-
-      const checkbox = fixture.debugElement.query(
-        By.css('input[formControlName="showAtRiskNotifications"]'),
-      );
-      expect(checkbox).not.toBeNull();
-    });
-
-    it("hides the showAtRiskNotifications checkbox for non-premium users", async () => {
-      hasPremiumFromAnySource$.next(false);
+    it("shows the showAtRiskNotifications checkbox", async () => {
       fixture.detectChanges();
       await fixture.whenStable();
       fixture.detectChanges();

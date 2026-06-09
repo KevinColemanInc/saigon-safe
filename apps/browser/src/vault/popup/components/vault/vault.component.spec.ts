@@ -7,8 +7,7 @@ import { RouterTestingModule } from "@angular/router/testing";
 import { mock } from "jest-mock-extended";
 import { BehaviorSubject, Observable, Subject, of } from "rxjs";
 
-import { PremiumUpgradeDialogComponent } from "@bitwarden/angular/billing/components";
-import { NudgeType, NudgesService, PremiumUpsellService } from "@bitwarden/angular/vault";
+import { NudgeType, NudgesService } from "@bitwarden/angular/vault";
 import {
   AutoConfirmExtensionSetupDialogComponent,
   AutomaticUserConfirmationService,
@@ -22,7 +21,6 @@ import { InternalOrganizationServiceAbstraction } from "@bitwarden/common/admin-
 import { AccountService } from "@bitwarden/common/auth/abstractions/account.service";
 import { AuthService } from "@bitwarden/common/auth/abstractions/auth.service";
 import { AvatarService } from "@bitwarden/common/auth/abstractions/avatar.service";
-import { BillingAccountProfileStateService } from "@bitwarden/common/billing/abstractions";
 import { EventCollectionService } from "@bitwarden/common/dirt/event-logs";
 import { ConfigService } from "@bitwarden/common/platform/abstractions/config/config.service";
 import { I18nService } from "@bitwarden/common/platform/abstractions/i18n.service";
@@ -146,10 +144,6 @@ const mockDialogRef = {
 } as unknown as import("@bitwarden/components").DialogRef<any, any>;
 
 jest
-  .spyOn(PremiumUpgradeDialogComponent, "open")
-  .mockImplementation((_: DialogService) => mockDialogRef as any);
-
-jest
   .spyOn(DecryptionFailureDialogComponent, "open")
   .mockImplementation((_: DialogService, _params: any) => mockDialogRef as any);
 
@@ -225,18 +219,8 @@ describe("VaultComponent", () => {
     return cmp[key] as Observable<T>;
   }
 
-  const hasPremiumFromAnySource$ = new BehaviorSubject<boolean>(false);
-
-  const billingSvc = {
-    hasPremiumFromAnySource$: (_: string) => hasPremiumFromAnySource$,
-  };
-
   const configSvc = {
     getFeatureFlag$: jest.fn().mockImplementation((_flag: string) => of(false)),
-  };
-
-  const premiumUpsellSvc = {
-    showUpsell: jest.fn().mockReturnValue(false),
   };
 
   const autoConfirmSvc = {
@@ -248,7 +232,6 @@ describe("VaultComponent", () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
-    premiumUpsellSvc.showUpsell.mockReturnValue(false);
     await TestBed.configureTestingModule({
       imports: [VaultComponent, RouterTestingModule],
       providers: [
@@ -268,10 +251,6 @@ describe("VaultComponent", () => {
         {
           provide: VaultPopupCopyButtonsService,
           useValue: { showQuickCopyActions$: new BehaviorSubject<boolean>(false) },
-        },
-        {
-          provide: BillingAccountProfileStateService,
-          useValue: billingSvc,
         },
         {
           provide: I18nService,
@@ -307,7 +286,6 @@ describe("VaultComponent", () => {
           provide: InternalOrganizationServiceAbstraction,
           useValue: { organizations$: jest.fn().mockReturnValue(of([])) },
         },
-        { provide: PremiumUpsellService, useValue: premiumUpsellSvc },
       ],
       schemas: [NO_ERRORS_SCHEMA],
     }).compileComponents();
@@ -430,11 +408,6 @@ describe("VaultComponent", () => {
     expect(scrollSvc.start).toHaveBeenCalledWith(scrollRegion);
   }));
 
-  it("showPremiumDialog opens PremiumUpgradeDialogComponent", () => {
-    component["showPremiumDialog"]();
-    expect(PremiumUpgradeDialogComponent.open).toHaveBeenCalledTimes(1);
-  });
-
   it("navigateToImport navigates to import route", fakeAsync(async () => {
     const ngRouter = TestBed.inject(Router);
     jest.spyOn(ngRouter, "navigate").mockResolvedValue(true as any);
@@ -479,49 +452,6 @@ describe("VaultComponent", () => {
     expect(spy).toHaveBeenCalledWith(NudgeType.HasVaultItems, "user-xyz");
   }));
 
-  it("renders Premium spotlight when eligible and opens dialog on click", fakeAsync(() => {
-    activeAccount$.next({
-      id: "user-1",
-      creationDate: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
-    } as any);
-
-    itemsSvc.cipherCount$.next(10);
-
-    hasPremiumFromAnySource$.next(false);
-    premiumUpsellSvc.showUpsell.mockReturnValue(true);
-
-    configSvc.getFeatureFlag$.mockImplementation((_flag: string) => of(true));
-
-    nudgesSvc.showNudgeSpotlight$.mockImplementation((type: NudgeType) =>
-      of(type === NudgeType.PremiumUpgrade),
-    );
-
-    const fixture = TestBed.createComponent(VaultComponent);
-    const component = fixture.componentInstance;
-
-    void component.ngOnInit();
-
-    fixture.detectChanges();
-    tick();
-
-    fixture.detectChanges();
-
-    const spotlights = Array.from(
-      fixture.nativeElement.querySelectorAll("bit-callout"),
-    ) as HTMLElement[];
-    expect(spotlights.length).toBe(1);
-
-    const spotDe = fixture.debugElement.query(By.css("bit-callout"));
-    expect(spotDe).toBeTruthy();
-
-    const button = spotDe.query(By.css("[slot='end']"));
-    button.nativeElement.click();
-
-    fixture.detectChanges();
-
-    expect(PremiumUpgradeDialogComponent.open).toHaveBeenCalledTimes(1);
-  }));
-
   it("renders Empty-Vault spotlight when vaultState is Empty and nudge is on", fakeAsync(() => {
     configSvc.getFeatureFlag$.mockImplementation((_flag: string) => of(false));
 
@@ -556,58 +486,6 @@ describe("VaultComponent", () => {
     expect(spotlights.length).toBe(1);
 
     expect(fixture.nativeElement.textContent).toContain("hasItemsVaultNudgeTitle");
-  }));
-
-  it("does not render Premium spotlight when account is less than a week old", fakeAsync(() => {
-    activeAccount$.next({
-      id: "user-1",
-      creationDate: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000), // 3 days ago
-    } as any);
-    itemsSvc.cipherCount$.next(10);
-    hasPremiumFromAnySource$.next(false);
-
-    (nudgesSvc.showNudgeSpotlight$ as jest.Mock).mockImplementation((type: NudgeType) => {
-      return of(type === NudgeType.PremiumUpgrade);
-    });
-
-    const fixture = TestBed.createComponent(VaultComponent);
-    fixture.detectChanges();
-    tick();
-
-    const spotlights = queryAllSpotlights(fixture);
-    expect(spotlights.length).toBe(0);
-  }));
-
-  it("does not render Premium spotlight when vault has less than 5 items", fakeAsync(() => {
-    itemsSvc.cipherCount$.next(3);
-    hasPremiumFromAnySource$.next(false);
-
-    (nudgesSvc.showNudgeSpotlight$ as jest.Mock).mockImplementation((type: NudgeType) => {
-      return of(type === NudgeType.PremiumUpgrade);
-    });
-
-    const fixture = TestBed.createComponent(VaultComponent);
-    fixture.detectChanges();
-    tick();
-
-    const spotlights = queryAllSpotlights(fixture);
-    expect(spotlights.length).toBe(0);
-  }));
-
-  it("does not render Premium spotlight when user already has premium", fakeAsync(() => {
-    itemsSvc.cipherCount$.next(10);
-    hasPremiumFromAnySource$.next(true);
-
-    (nudgesSvc.showNudgeSpotlight$ as jest.Mock).mockImplementation((type: NudgeType) => {
-      return of(type === NudgeType.PremiumUpgrade);
-    });
-
-    const fixture = TestBed.createComponent(VaultComponent);
-    fixture.detectChanges();
-    tick();
-
-    const spotlights = queryAllSpotlights(fixture);
-    expect(spotlights.length).toBe(0);
   }));
 
   it("does not render app-autofill-vault-list-items or favorites item container when hasSearchText$ is true", () => {

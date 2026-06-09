@@ -78,6 +78,8 @@ export default class AutofillService implements AutofillServiceInterface {
   private openPasswordRepromptPopoutDebounce?: ReturnType<typeof setTimeout>;
   private currentlyOpeningPasswordRepromptPopout = false;
   private autofillScriptPortsSet = new Set<chrome.runtime.Port>();
+  private autofillScriptPortListenerInitialized = false;
+  private autofillSettingsSubscriptionsInitialized = false;
   static searchFieldNamesSet = new Set(AutoFillConstants.SearchFieldNames);
   enableInlineMenuAnimation$: Observable<boolean>;
   enableNotificationAnimation$: Observable<boolean>;
@@ -181,16 +183,19 @@ export default class AutofillService implements AutofillServiceInterface {
     return merge(sharedPageDetailsFromTab$, pageDetailsFallback$, pageDetailsTimeout$);
   }
 
-  /**
-   * Triggers on installation of the extension Handles injecting
-   * content scripts into all tabs that are currently open, and
-   * sets up a listener to ensure content scripts can identify
-   * if the extension context has been disconnected.
-   */
-  async loadAutofillScriptsOnInstall() {
-    BrowserApi.addListener(chrome.runtime.onConnect, this.handleInjectedScriptPortConnection);
-    void this.injectAutofillScriptsInAllTabs();
+  initAutofillScriptInfrastructure() {
+    if (!this.autofillScriptPortListenerInitialized) {
+      BrowserApi.addListener(chrome.runtime.onConnect, this.handleInjectedScriptPortConnection);
+      this.autofillScriptPortListenerInitialized = true;
+    }
 
+    if (this.autofillSettingsSubscriptionsInitialized) {
+      return;
+    }
+
+    this.autofillSettingsSubscriptionsInitialized = true;
+    // Reinject existing tabs only when settings materially change.
+    // New navigations are handled by the lightweight trigger content script.
     this.autofillSettingsService.inlineMenuVisibility$
       .pipe(startWith(undefined), pairwise())
       .subscribe(([previousSetting, currentSetting]) =>
@@ -208,6 +213,16 @@ export default class AutofillService implements AutofillServiceInterface {
       .subscribe(([previousSetting, currentSetting]) =>
         this.handleInlineMenuVisibilitySettingsChange(previousSetting, currentSetting),
       );
+  }
+
+  /**
+   * Triggers on installation/update of the extension. Injects
+   * content scripts into currently open tabs so already-open pages
+   * are upgraded without waiting for a navigation.
+   */
+  async loadAutofillScriptsOnInstall() {
+    this.initAutofillScriptInfrastructure();
+    void this.injectAutofillScriptsInAllTabs();
   }
 
   /**
@@ -437,19 +452,13 @@ export default class AutofillService implements AutofillServiceInterface {
     }
 
     let totp: string | null = null;
-
-    const activeAccount = await firstValueFrom(this.accountService.activeAccount$);
-    let canAccessPremium = false;
-    if (activeAccount?.id) {
-      canAccessPremium = await firstValueFrom(
-        this.billingAccountProfileStateService.hasPremiumFromAnySource$(activeAccount.id),
-      );
-    }
     const defaultUriMatch = await this.getDefaultUriMatchStrategy();
-
-    if (!canAccessPremium) {
-      options.cipher.login.totp = undefined;
-    }
+    const activeAccount = await firstValueFrom(this.accountService.activeAccount$);
+    const canAccessPremium = activeAccount?.id
+      ? await firstValueFrom(
+          this.billingAccountProfileStateService.hasPremiumFromAnySource$(activeAccount.id),
+        )
+      : false;
 
     let didAutofill = false;
     await Promise.all(

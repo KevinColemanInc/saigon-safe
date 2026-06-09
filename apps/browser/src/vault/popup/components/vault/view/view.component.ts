@@ -5,10 +5,9 @@ import { Component } from "@angular/core";
 import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
-import { firstValueFrom, Observable, switchMap, of, map } from "rxjs";
+import { EMPTY, firstValueFrom, Observable, switchMap, of, map } from "rxjs";
 
 import { JslibModule } from "@bitwarden/angular/jslib.module";
-import { BrowserPremiumUpgradePromptService } from "@bitwarden/browser/billing/popup/services/browser-premium-upgrade-prompt.service";
 import { CollectionView } from "@bitwarden/common/admin-console/models/collections";
 import { Organization } from "@bitwarden/common/admin-console/models/domain/organization";
 import { AccountService } from "@bitwarden/common/auth/abstractions/account.service";
@@ -28,7 +27,6 @@ import { ConfigService } from "@bitwarden/common/platform/abstractions/config/co
 import { I18nService } from "@bitwarden/common/platform/abstractions/i18n.service";
 import { LogService } from "@bitwarden/common/platform/abstractions/log.service";
 import { UserId } from "@bitwarden/common/types/guid";
-import { CipherArchiveService } from "@bitwarden/common/vault/abstractions/cipher-archive.service";
 import { CipherService } from "@bitwarden/common/vault/abstractions/cipher.service";
 import { PremiumUpgradePromptService } from "@bitwarden/common/vault/abstractions/premium-upgrade-prompt.service";
 import { ViewPasswordHistoryService } from "@bitwarden/common/vault/abstractions/view-password-history.service";
@@ -48,7 +46,6 @@ import {
   ToastService,
 } from "@bitwarden/components";
 import {
-  ArchiveCipherUtilitiesService,
   CipherViewComponent,
   CopyCipherFieldService,
   PasswordRepromptService,
@@ -109,7 +106,13 @@ type LoadAction =
   ],
   providers: [
     { provide: ViewPasswordHistoryService, useClass: BrowserViewPasswordHistoryService },
-    { provide: PremiumUpgradePromptService, useClass: BrowserPremiumUpgradePromptService },
+    {
+      provide: PremiumUpgradePromptService,
+      useValue: {
+        upgradeConfirmed$: EMPTY,
+        promptForPremium: async () => {},
+      } satisfies PremiumUpgradePromptService,
+    },
   ],
 })
 export class ViewComponent {
@@ -132,9 +135,6 @@ export class ViewComponent {
   private readonly autofillAllowed = toSignal(this.vaultPopupAutofillService.autofillAllowed$);
   private uriMatchStrategy$ = this.domainSettingsService.resolvedDefaultUriMatchStrategy$;
   protected showFooter$: Observable<boolean>;
-  protected userCanArchive$ = this.accountService.activeAccount$
-    .pipe(getUserId)
-    .pipe(switchMap((userId) => this.archiveService.userCanArchive$(userId)));
   constructor(
     private passwordRepromptService: PasswordRepromptService,
     private route: ActivatedRoute,
@@ -150,8 +150,6 @@ export class ViewComponent {
     private popupRouterCacheService: PopupRouterCacheService,
     protected cipherAuthorizationService: CipherAuthorizationService,
     private copyCipherFieldService: CopyCipherFieldService,
-    private archiveService: CipherArchiveService,
-    private archiveCipherUtilsService: ArchiveCipherUtilitiesService,
     private domainSettingsService: DomainSettingsService,
     private configService: ConfigService,
     private afterDeletionNavigationService: VaultPopupAfterDeletionNavigationService,
@@ -311,24 +309,6 @@ export class ViewComponent {
       title: null,
       message: toastMessage,
     });
-  };
-
-  archive = async () => {
-    const cipherResponse = await this.archiveCipherUtilsService.archiveCipher(this.cipher, true);
-
-    if (!cipherResponse) {
-      return;
-    }
-    this.cipher.archivedDate = new Date(cipherResponse.archivedDate);
-  };
-
-  unarchive = async () => {
-    const cipherResponse = await this.archiveCipherUtilsService.unarchiveCipher(this.cipher);
-
-    if (!cipherResponse) {
-      return;
-    }
-    this.cipher.archivedDate = null;
   };
 
   protected deleteCipher() {

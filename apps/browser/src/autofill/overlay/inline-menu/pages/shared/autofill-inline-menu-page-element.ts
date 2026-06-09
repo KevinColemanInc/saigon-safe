@@ -46,7 +46,7 @@ export class AutofillInlineMenuPageElement extends HTMLElement {
     globalThis.document.documentElement.setAttribute("lang", this.getTranslation("locale"));
     globalThis.document.head.title = this.getTranslation(`${elementName}PageTitle`);
 
-    this.shadowDom.innerHTML = "";
+    this.shadowDom.replaceChildren();
     const linkElement = globalThis.document.createElement("link");
     linkElement.setAttribute("rel", "stylesheet");
     linkElement.setAttribute("href", styleSheetUrl);
@@ -95,6 +95,12 @@ export class AutofillInlineMenuPageElement extends HTMLElement {
     globalThis.addEventListener(EVENTS.MESSAGE, this.handleWindowMessage);
     globalThis.addEventListener(EVENTS.BLUR, this.handleWindowBlurEvent);
     globalThis.document.addEventListener(EVENTS.KEYDOWN, this.handleDocumentKeyDownEvent);
+  }
+
+  disconnectedCallback() {
+    globalThis.removeEventListener(EVENTS.MESSAGE, this.handleWindowMessage);
+    globalThis.removeEventListener(EVENTS.BLUR, this.handleWindowBlurEvent);
+    globalThis.document.removeEventListener(EVENTS.KEYDOWN, this.handleDocumentKeyDownEvent);
   }
 
   /**

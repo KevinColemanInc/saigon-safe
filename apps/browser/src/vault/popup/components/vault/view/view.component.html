@@ -40,22 +40,6 @@
       </button>
     }
     <ng-container slot="end">
-      @if (cipher.isArchived && !cipher.isDeleted) {
-        <button
-          type="button"
-          [bitAction]="unarchive"
-          bitIconButton="bwi-unarchive"
-          [label]="'unarchive' | i18n"
-        ></button>
-      }
-      @if ((userCanArchive$ | async) && cipher.canBeArchived) {
-        <button
-          type="button"
-          [bitAction]="archive"
-          bitIconButton="bwi-archive"
-          [label]="'archiveVerb' | i18n"
-        ></button>
-      }
       @if (canDeleteCipher$ | async) {
         <button
           [bitAction]="delete"

@@ -1,3 +1,2 @@
-import "core-js/stable";
-import "core-js/proposals/explicit-resource-management";
+import "../platform/explicit-resource-management-polyfill";
 import "zone.js";

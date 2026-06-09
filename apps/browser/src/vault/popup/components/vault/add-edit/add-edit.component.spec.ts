@@ -7,7 +7,6 @@ import { BehaviorSubject, of } from "rxjs";
 
 import { ViewCacheService } from "@bitwarden/angular/platform/view-cache";
 import { AccountService } from "@bitwarden/common/auth/abstractions/account.service";
-import { BillingAccountProfileStateService } from "@bitwarden/common/billing/abstractions";
 import { EventCollectionService, EventType } from "@bitwarden/common/dirt/event-logs";
 import { ConfigService } from "@bitwarden/common/platform/abstractions/config/config.service";
 import { I18nService } from "@bitwarden/common/platform/abstractions/i18n.service";
@@ -15,7 +14,6 @@ import { LogService } from "@bitwarden/common/platform/abstractions/log.service"
 import { PlatformUtilsService } from "@bitwarden/common/platform/abstractions/platform-utils.service";
 import { mockAccountServiceWith } from "@bitwarden/common/spec";
 import { UserId } from "@bitwarden/common/types/guid";
-import { CipherArchiveService } from "@bitwarden/common/vault/abstractions/cipher-archive.service";
 import { CipherService } from "@bitwarden/common/vault/abstractions/cipher.service";
 import { CipherType } from "@bitwarden/common/vault/enums";
 import { Cipher } from "@bitwarden/common/vault/models/domain/cipher";
@@ -25,7 +23,6 @@ import { TaskService } from "@bitwarden/common/vault/tasks";
 import { AddEditCipherInfo } from "@bitwarden/common/vault/types/add-edit-cipher-info";
 import { DialogService } from "@bitwarden/components";
 import {
-  ArchiveCipherUtilitiesService,
   CipherFormConfig,
   CipherFormConfigService,
   CipherFormMode,
@@ -62,7 +59,6 @@ describe("AddEditComponent", () => {
   const collect = jest.fn().mockResolvedValue(null);
   const navigateAfterDeletion = jest.fn().mockResolvedValue(undefined);
   const openSimpleDialog = jest.fn().mockResolvedValue(true);
-  const cipherArchiveService = mock<CipherArchiveService>();
 
   beforeEach(async () => {
     buildConfig.mockClear();
@@ -72,8 +68,6 @@ describe("AddEditComponent", () => {
     collect.mockClear();
     navigateAfterDeletion.mockClear();
     openSimpleDialog.mockClear();
-
-    cipherArchiveService.userCanArchive$.mockReturnValue(of(false));
 
     addEditCipherInfo$ = new BehaviorSubject<AddEditCipherInfo | null>(null);
     cipherServiceMock = mock<CipherService>({
@@ -108,21 +102,6 @@ describe("AddEditComponent", () => {
         {
           provide: ViewCacheService,
           useValue: { signal: jest.fn(() => (): any => null) },
-        },
-        {
-          provide: BillingAccountProfileStateService,
-          useValue: mock<BillingAccountProfileStateService>(),
-        },
-        {
-          provide: CipherArchiveService,
-          useValue: cipherArchiveService,
-        },
-        {
-          provide: ArchiveCipherUtilitiesService,
-          useValue: {
-            archiveCipher: jest.fn().mockResolvedValue(null),
-            unarchiveCipher: jest.fn().mockResolvedValue(null),
-          },
         },
         {
           provide: VaultPopupAfterDeletionNavigationService,
@@ -419,7 +398,7 @@ describe("AddEditComponent", () => {
       expect(submitBtn.nativeElement.textContent.trim()).toBe("save");
     }));
 
-    it("sets it to 'save' when the user is able to archive the item", fakeAsync(() => {
+    it("sets it to 'save' when the item is not archived", fakeAsync(() => {
       buildConfigResponse.originalCipher = { isArchived: false } as any;
 
       queryParams$.next({});
@@ -430,8 +409,7 @@ describe("AddEditComponent", () => {
       expect(submitBtn.nativeElement.textContent.trim()).toBe("save");
     }));
 
-    it("sets it to 'unarchiveAndSave' when the user cannot archive and the item is archived", fakeAsync(() => {
-      cipherArchiveService.userCanArchive$.mockReturnValue(of(false));
+    it("sets it to 'save' when the item is archived", fakeAsync(() => {
       buildConfigResponse.originalCipher = { isArchived: true } as any;
 
       queryParams$.next({});

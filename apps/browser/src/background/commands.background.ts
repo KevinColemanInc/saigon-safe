@@ -20,11 +20,6 @@ import MainBackground from "./main.background";
 
 const MAIN_SIDE_PANEL_PATH = "popup/index.html?uilocation=sidebar";
 
-type ChromeSidePanelApi = {
-  open?: (options: { tabId?: number; windowId?: number }) => Promise<void>;
-  close?: (options: { windowId: number }) => Promise<void>;
-};
-
 type CommandProcessingOptions = {
   extensionViewOpenAttempt?: {
     attempted: boolean;
@@ -267,15 +262,7 @@ export default class CommandsBackground {
   }
 
   private hasChromeSidePanel(): boolean {
-    if (typeof chrome === "undefined") {
-      return false;
-    }
-
-    const chromeWithSidePanel = chrome as typeof chrome & {
-      sidePanel?: ChromeSidePanelApi;
-    };
-
-    return typeof chromeWithSidePanel.sidePanel?.open === "function";
+    return typeof BrowserApi.getSidePanelApi()?.open === "function";
   }
 
   private openExtensionViewForCommand(tab?: chrome.tabs.Tab): boolean {
@@ -319,11 +306,7 @@ export default class CommandsBackground {
   }
 
   private openChromeSidePanelForCommand(tab?: chrome.tabs.Tab): boolean {
-    const chromeWithSidePanel = chrome as typeof chrome & {
-      sidePanel?: ChromeSidePanelApi;
-    };
-
-    if (typeof chromeWithSidePanel.sidePanel?.open !== "function") {
+    if (typeof BrowserApi.getSidePanelApi()?.open !== "function") {
       this.main.logService.warning(
         "[CommandsBackground] Chrome sidePanel.open is unavailable for autofill shortcut.",
       );
@@ -348,8 +331,7 @@ export default class CommandsBackground {
     );
 
     try {
-      void chromeWithSidePanel.sidePanel
-        .open(openOptions)
+      void BrowserApi.openSidePanel(openOptions)
         .catch((error) =>
           this.main.logService.error(
             "[CommandsBackground] Chrome failed to open side panel for autofill shortcut.",
@@ -409,11 +391,7 @@ export default class CommandsBackground {
       return true;
     }
 
-    const chromeWithSidePanel = chrome as typeof chrome & {
-      sidePanel?: ChromeSidePanelApi;
-    };
-
-    if (typeof chromeWithSidePanel.sidePanel?.open !== "function") {
+    if (typeof BrowserApi.getSidePanelApi()?.open !== "function") {
       this.main.logService.warning(
         "[CommandsBackground] No side panel/sidebar API available for locked autofill shortcut.",
       );
@@ -433,14 +411,14 @@ export default class CommandsBackground {
     );
 
     if (tab.id != null) {
-      await chromeWithSidePanel.sidePanel.open(
+      await BrowserApi.openSidePanel(
         tab.windowId != null ? { tabId: tab.id, windowId: tab.windowId } : { tabId: tab.id },
       );
       return true;
     }
 
     if (tab.windowId != null) {
-      await chromeWithSidePanel.sidePanel.open({ windowId: tab.windowId });
+      await BrowserApi.openSidePanel({ windowId: tab.windowId });
       return true;
     }
 
@@ -478,20 +456,12 @@ export default class CommandsBackground {
   }
 
   private async closeChromeSidePanelForTab(tab: chrome.tabs.Tab): Promise<boolean> {
-    if (tab.windowId == null || typeof chrome === "undefined") {
-      return false;
-    }
-
-    const chromeWithSidePanel = chrome as typeof chrome & {
-      sidePanel?: ChromeSidePanelApi;
-    };
-
-    if (typeof chromeWithSidePanel.sidePanel?.close !== "function") {
+    if (tab.windowId == null || typeof BrowserApi.getSidePanelApi()?.close !== "function") {
       return false;
     }
 
     try {
-      await chromeWithSidePanel.sidePanel.close({ windowId: tab.windowId });
+      await BrowserApi.closeSidePanel({ windowId: tab.windowId });
       return true;
     } catch (error) {
       this.main.logService.error(

@@ -16,7 +16,6 @@ import {
   SEPARATOR_ID,
 } from "@bitwarden/common/autofill/constants";
 import { AutofillSettingsServiceAbstraction } from "@bitwarden/common/autofill/services/autofill-settings.service";
-import { BillingAccountProfileStateService } from "@bitwarden/common/billing/abstractions/account/billing-account-profile-state.service";
 import { FeatureFlag, FeatureFlagValueType } from "@bitwarden/common/enums/feature-flag.enum";
 import { ConfigService } from "@bitwarden/common/platform/abstractions/config/config.service";
 import { I18nService } from "@bitwarden/common/platform/abstractions/i18n.service";
@@ -75,7 +74,6 @@ describe("context-menu", () => {
   let autofillSettingsService: MockProxy<AutofillSettingsServiceAbstraction>;
   let i18nService: MockProxy<I18nService>;
   let logService: MockProxy<LogService>;
-  let billingAccountProfileStateService: MockProxy<BillingAccountProfileStateService>;
   let accountService: MockProxy<AccountService>;
   let configService: MockProxy<ConfigService>;
   let restricted$: BehaviorSubject<RestrictedCipherType[]>;
@@ -94,7 +92,6 @@ describe("context-menu", () => {
     autofillSettingsService = mock();
     i18nService = mock();
     logService = mock();
-    billingAccountProfileStateService = mock();
     accountService = mock();
     configService = mock();
     restricted$ = new BehaviorSubject<RestrictedCipherType[]>([]);
@@ -122,7 +119,6 @@ describe("context-menu", () => {
       autofillSettingsService,
       i18nService,
       logService,
-      billingAccountProfileStateService,
       accountService,
       restrictedItemTypesService,
       configService,
@@ -154,50 +150,29 @@ describe("context-menu", () => {
       expect(removeAllSpy).toHaveBeenCalledTimes(1);
     });
 
-    it("has menu enabled, but does not have premium", async () => {
-      billingAccountProfileStateService.hasPremiumFromAnySource$.mockReturnValue(of(false));
-
-      const createdMenu = await sut.init();
-      expect(createdMenu).toBeTruthy();
-      expect(createSpy).toHaveBeenCalledTimes(10);
-    });
-
-    it("has menu enabled and has premium", async () => {
-      billingAccountProfileStateService.hasPremiumFromAnySource$.mockReturnValue(of(true));
-
+    it("has menu enabled", async () => {
       const createdMenu = await sut.init();
       expect(createdMenu).toBeTruthy();
       expect(createSpy).toHaveBeenCalledTimes(11);
     });
 
-    it("has menu enabled and has premium, but card type is restricted", async () => {
-      billingAccountProfileStateService.hasPremiumFromAnySource$.mockReturnValue(of(true));
-
+    it("has menu enabled, but card type is restricted", async () => {
       restricted$.next([{ cipherType: CipherType.Card, allowViewOrgIds: [] }]);
 
       const createdMenu = await sut.init();
       expect(createdMenu).toBeTruthy();
       expect(createSpy).toHaveBeenCalledTimes(10);
     });
-    it("has menu enabled, does not have premium, and card type is restricted", async () => {
-      billingAccountProfileStateService.hasPremiumFromAnySource$.mockReturnValue(of(false));
-      restricted$.next([{ cipherType: CipherType.Card, allowViewOrgIds: [] }]);
-
-      const createdMenu = await sut.init();
-      expect(createdMenu).toBeTruthy();
-      expect(createSpy).toHaveBeenCalledTimes(9);
-    });
 
     it("adds triage separator and menu item when EnableAutofillTriage flag is enabled", async () => {
-      billingAccountProfileStateService.hasPremiumFromAnySource$.mockReturnValue(of(false));
       configService.getFeatureFlag.mockImplementation(
         async (flag) => (flag === FeatureFlag.EnableAutofillTriage) as FeatureFlagValueType<any>,
       );
 
       const createdMenu = await sut.init();
       expect(createdMenu).toBeTruthy();
-      // 10 base items + 1 separator + 1 triage item = 12
-      expect(createSpy).toHaveBeenCalledTimes(12);
+      // 11 base items + 1 separator + 1 triage item = 13
+      expect(createSpy).toHaveBeenCalledTimes(13);
       expect(createSpy).toHaveBeenCalledWith(
         expect.objectContaining({ id: AUTOFILL_TRIAGE_ID }),
         expect.any(Function),
@@ -205,12 +180,11 @@ describe("context-menu", () => {
     });
 
     it("does not add triage item when EnableAutofillTriage flag is disabled", async () => {
-      billingAccountProfileStateService.hasPremiumFromAnySource$.mockReturnValue(of(false));
       configService.getFeatureFlag.mockResolvedValue(false);
 
       const createdMenu = await sut.init();
       expect(createdMenu).toBeTruthy();
-      expect(createSpy).toHaveBeenCalledTimes(10);
+      expect(createSpy).toHaveBeenCalledTimes(11);
       expect(createSpy).not.toHaveBeenCalledWith(
         expect.objectContaining({ id: AUTOFILL_TRIAGE_ID }),
         expect.any(Function),
@@ -257,7 +231,6 @@ describe("context-menu", () => {
     });
 
     it("create entry for each cipher piece", async () => {
-      billingAccountProfileStateService.hasPremiumFromAnySource$.mockReturnValue(of(true));
       const optionId = "arbitraryString";
       await sut.loadOptions("TEST_TITLE", optionId, createCipher());
 
@@ -283,8 +256,6 @@ describe("context-menu", () => {
     });
 
     it("creates a login/unlock item for each context menu action option when user is not authenticated", async () => {
-      billingAccountProfileStateService.hasPremiumFromAnySource$.mockReturnValue(of(true));
-
       const optionId = "NOOP";
       await sut.loadOptions("TEST_TITLE", optionId);
 
@@ -314,7 +285,6 @@ describe("context-menu", () => {
 
   describe("removeBlockedUriMenuItems", () => {
     it("removes menu items that require code injection", async () => {
-      billingAccountProfileStateService.hasPremiumFromAnySource$.mockReturnValue(of(true));
       autofillSettingsService.enableContextMenu$ = of(true);
       tokenService.hasAccessToken$.mockReturnValue(of(true));
 

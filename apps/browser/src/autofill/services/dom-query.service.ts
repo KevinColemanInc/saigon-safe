@@ -5,6 +5,10 @@ import {
   SHADOW_ROOT_CANDIDATE_NODE_NAMES,
 } from "@bitwarden/common/autofill/constants";
 
+import {
+  getChromeOpenOrClosedShadowRoot,
+  getNodeOpenOrClosedShadowRoot,
+} from "../../platform/browser/browser-extension-api-helpers";
 import { stopwatch } from "../content/performance";
 import { nodeIsElement } from "../utils";
 
@@ -352,16 +356,13 @@ export class DomQueryService implements DomQueryServiceInterface {
     // Fall back to chrome.dom.openOrClosedShadowRoot for closed
     // roots — the expensive cross-boundary call — on any host element, since
     // closed roots can be (and are) attached to plain HTML hosts in the wild.
-    if ((chrome as any).dom?.openOrClosedShadowRoot) {
-      try {
-        return (chrome as any).dom.openOrClosedShadowRoot(node);
-      } catch {
-        return null;
-      }
+    const chromeShadowRoot = getChromeOpenOrClosedShadowRoot(node);
+    if (chromeShadowRoot) {
+      return chromeShadowRoot;
     }
 
     // Firefox-specific equivalent of `openOrClosedShadowRoot`
-    return (node as any).openOrClosedShadowRoot;
+    return getNodeOpenOrClosedShadowRoot(node);
   }
 
   /**

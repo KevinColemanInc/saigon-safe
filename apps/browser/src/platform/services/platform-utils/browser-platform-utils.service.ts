@@ -9,6 +9,7 @@ import {
 
 import { SafariApp } from "../../../browser/safariApp";
 import { BrowserApi } from "../../browser/browser-api";
+import { getOffscreenReason } from "../../browser/browser-extension-api-helpers";
 import { OffscreenDocumentService } from "../../offscreen-document/abstractions/offscreen-document";
 import BrowserClipboardService from "../browser-clipboard.service";
 
@@ -327,7 +328,7 @@ export abstract class BrowserPlatformUtilsService implements PlatformUtilsServic
    */
   private async triggerOffscreenCopyToClipboard(text: string) {
     await this.offscreenDocumentService.withDocument(
-      [chrome.offscreen.Reason.CLIPBOARD],
+      [getOffscreenReason("CLIPBOARD")],
       "Write text to the clipboard.",
       async () => {
         await BrowserApi.sendMessageWithResponse("offscreenCopyToClipboard", { text });
@@ -340,7 +341,7 @@ export abstract class BrowserPlatformUtilsService implements PlatformUtilsServic
    */
   private async triggerOffscreenReadFromClipboard() {
     const response = await this.offscreenDocumentService.withDocument(
-      [chrome.offscreen.Reason.CLIPBOARD],
+      [getOffscreenReason("CLIPBOARD")],
       "Read text from the clipboard.",
       async () => {
         return await BrowserApi.sendMessageWithResponse("offscreenReadFromClipboard");

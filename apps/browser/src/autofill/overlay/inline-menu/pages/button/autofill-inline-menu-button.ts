@@ -1,5 +1,3 @@
-import "@webcomponents/custom-elements";
-import "lit/polyfill-support.js";
 import { AuthenticationStatus } from "@bitwarden/common/auth/enums/authentication-status";
 import { EVENTS } from "@bitwarden/common/autofill/constants";
 
@@ -82,7 +80,7 @@ export class AutofillInlineMenuButton extends AutofillInlineMenuPageElement {
     this.authStatus = authStatus;
     const requiresAuth = this.authStatus !== AuthenticationStatus.Unlocked;
 
-    this.buttonElement.innerHTML = "";
+    this.buttonElement.replaceChildren();
     this.buttonElement.classList.toggle("inline-menu-button--requires-auth", requiresAuth);
     this.buttonElement.classList.toggle(
       "inline-menu-button--logged-out",

@@ -1,6 +1,6 @@
 // FIXME: Update this file to be type safe and remove this and next line
 // @ts-strict-ignore
-import "core-js/proposals/explicit-resource-management";
+import "../platform/explicit-resource-management-polyfill";
 
 import {
   EMPTY,
@@ -107,9 +107,7 @@ import {
 } from "@bitwarden/common/dirt/event-logs";
 import { EventCollectionService } from "@bitwarden/common/dirt/event-logs/services/event-collection.service";
 import { EventUploadService } from "@bitwarden/common/dirt/event-logs/services/event-upload.service";
-import { PhishingDetectionSettingsServiceAbstraction } from "@bitwarden/common/dirt/services/abstractions/phishing-detection-settings.service.abstraction";
 import { HibpApiService } from "@bitwarden/common/dirt/services/hibp-api.service";
-import { PhishingDetectionSettingsService } from "@bitwarden/common/dirt/services/phishing-detection/phishing-detection-settings.service";
 import { ClientType } from "@bitwarden/common/enums";
 import { ProcessReloadServiceAbstraction } from "@bitwarden/common/key-management/abstractions/process-reload.service";
 import { AccountCryptographicStateService } from "@bitwarden/common/key-management/account-cryptography/account-cryptographic-state.service";
@@ -348,8 +346,6 @@ import { ClipboardNotificationBadgeUpdaterService } from "../autofill/services/c
 import { InlineMenuFieldQualificationService } from "../autofill/services/inline-menu-field-qualification.service";
 import { TargetingRulesDataService } from "../autofill/services/targeting-rules-data.service";
 import { trackGeneratedCredential } from "../autofill/utils/credential-history-utils";
-import { PhishingDataService } from "../dirt/phishing-detection/services/phishing-data.service";
-import { PhishingDetectionService } from "../dirt/phishing-detection/services/phishing-detection.service";
 import { BackgroundBrowserBiometricsService } from "../key-management/biometrics/background-browser-biometrics.service";
 import { BrowserSessionTimeoutTypeService } from "../key-management/session-timeout/services/browser-session-timeout-type.service";
 import VaultTimeoutService from "../key-management/vault-timeout/vault-timeout.service";
@@ -566,11 +562,6 @@ export default class MainBackground {
   private popupRouterCacheBackgroundService: PopupRouterCacheBackgroundService;
 
   targetingRulesDataService: TargetingRulesDataService;
-
-  // DIRT
-  private phishingDataService: PhishingDataService;
-  private phishingDetectionSettingsService: PhishingDetectionSettingsServiceAbstraction;
-  private phishingDetectionService: PhishingDetectionService;
 
   constructor() {
     const logoutCallback = async (logoutReason: LogoutReason, userId?: UserId) =>
@@ -1467,7 +1458,6 @@ export default class MainBackground {
       messageListener,
       this.accountService,
       this.lockService,
-      this.billingAccountProfileStateService,
       this.browserInitialInstallService,
     );
     this.nativeMessagingBackground = new NativeMessagingBackground(
@@ -1600,7 +1590,6 @@ export default class MainBackground {
       this.autofillSettingsService,
       this.i18nService,
       this.logService,
-      this.billingAccountProfileStateService,
       this.accountService,
       this.restrictedItemTypesService,
       this.configService,
@@ -1629,31 +1618,6 @@ export default class MainBackground {
       this.collectionService,
       this.organizationService,
       this.accountService,
-    );
-
-    this.phishingDataService = new PhishingDataService(
-      this.apiService,
-      this.taskSchedulerService,
-      this.globalStateProvider,
-      this.logService,
-      this.platformUtilsService,
-    );
-
-    this.phishingDetectionSettingsService = new PhishingDetectionSettingsService(
-      this.accountService,
-      this.billingAccountProfileStateService,
-      this.configService,
-      this.logService,
-      this.organizationService,
-      this.platformUtilsService,
-      this.stateProvider,
-    );
-
-    this.phishingDetectionService = new PhishingDetectionService(
-      this.logService,
-      this.phishingDataService,
-      this.phishingDetectionSettingsService,
-      messageListener,
     );
 
     this.ipcContentScriptManagerService = new IpcContentScriptManagerService(this.configService);

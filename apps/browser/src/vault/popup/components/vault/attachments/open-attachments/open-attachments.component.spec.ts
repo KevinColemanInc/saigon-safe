@@ -7,14 +7,12 @@ import { BehaviorSubject, of } from "rxjs";
 import { OrganizationService } from "@bitwarden/common/admin-console/abstractions/organization/organization.service.abstraction";
 import { Organization } from "@bitwarden/common/admin-console/models/domain/organization";
 import { AccountService } from "@bitwarden/common/auth/abstractions/account.service";
-import { BillingAccountProfileStateService } from "@bitwarden/common/billing/abstractions";
 import { ProductTierType } from "@bitwarden/common/billing/enums";
 import { I18nService } from "@bitwarden/common/platform/abstractions/i18n.service";
 import { Utils } from "@bitwarden/common/platform/misc/utils";
 import { mockAccountInfoWith } from "@bitwarden/common/spec";
 import { CipherId, OrganizationId, UserId } from "@bitwarden/common/types/guid";
 import { CipherService } from "@bitwarden/common/vault/abstractions/cipher.service";
-import { PremiumUpgradePromptService } from "@bitwarden/common/vault/abstractions/premium-upgrade-prompt.service";
 import { CipherType } from "@bitwarden/common/vault/enums";
 import { CipherView } from "@bitwarden/common/vault/models/view/cipher.view";
 import { ToastService } from "@bitwarden/components";
@@ -27,7 +25,6 @@ describe("OpenAttachmentsComponent", () => {
   let fixture: ComponentFixture<OpenAttachmentsComponent>;
   let router: Router;
   const showToast = jest.fn();
-  const hasPremiumFromAnySource$ = new BehaviorSubject<boolean>(true);
   const cipherView = {
     id: "5555-444-3333",
     type: CipherType.Login,
@@ -66,14 +63,12 @@ describe("OpenAttachmentsComponent", () => {
     getCipher.mockClear();
     showToast.mockClear();
     organizations$.mockClear();
-    hasPremiumFromAnySource$.next(true);
     formStatusChange$.next("enabled");
 
     await TestBed.configureTestingModule({
       imports: [OpenAttachmentsComponent, RouterTestingModule],
       providers: [
         { provide: I18nService, useValue: { t: (key: string) => key } },
-        { provide: BillingAccountProfileStateService, useValue: { hasPremiumFromAnySource$ } },
         {
           provide: CipherService,
           useValue: {
@@ -98,12 +93,6 @@ describe("OpenAttachmentsComponent", () => {
           provide: AccountService,
           useValue: accountService,
         },
-        {
-          provide: PremiumUpgradePromptService,
-          useValue: {
-            promptForPremium: jest.fn().mockResolvedValue(null),
-          },
-        },
       ],
     }).compileComponents();
   });
@@ -118,7 +107,6 @@ describe("OpenAttachmentsComponent", () => {
   });
 
   it("navigates to attachments route", async () => {
-    component.canAccessAttachments = true;
     await component.ngOnInit();
 
     await component.openAttachments();
@@ -126,15 +114,6 @@ describe("OpenAttachmentsComponent", () => {
     expect(router.navigate).toHaveBeenCalledWith(["/attachments"], {
       queryParams: { cipherId: "5555-444-3333" },
     });
-  });
-
-  it("routes the user to the premium page when they cannot access premium features", async () => {
-    const premiumUpgradeService = TestBed.inject(PremiumUpgradePromptService);
-    hasPremiumFromAnySource$.next(false);
-
-    await component.openAttachments();
-
-    expect(premiumUpgradeService.promptForPremium).toHaveBeenCalled();
   });
 
   it("disables attachments when the edit form is disabled", () => {
@@ -186,7 +165,6 @@ describe("OpenAttachmentsComponent", () => {
     });
 
     it("shows toast when the cipher is a part of a free org", async () => {
-      component.canAccessAttachments = true;
       component.cipherIsAPartOfFreeOrg = true;
 
       await component.openAttachments();

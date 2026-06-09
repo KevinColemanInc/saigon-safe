@@ -19,9 +19,8 @@ import {
   withLatestFrom,
 } from "rxjs";
 
-import { PremiumUpgradeDialogComponent } from "@bitwarden/angular/billing/components";
 import { JslibModule } from "@bitwarden/angular/jslib.module";
-import { NudgesService, NudgeType, PremiumUpsellService } from "@bitwarden/angular/vault";
+import { NudgesService, NudgeType } from "@bitwarden/angular/vault";
 import { DeactivatedOrg, NoResults, VaultOpen } from "@bitwarden/assets/svg";
 import {
   AutoConfirmExtensionSetupDialogComponent,
@@ -31,7 +30,6 @@ import {
 import { InternalOrganizationServiceAbstraction } from "@bitwarden/common/admin-console/abstractions/organization/organization.service.abstraction";
 import { AccountService } from "@bitwarden/common/auth/abstractions/account.service";
 import { getUserId } from "@bitwarden/common/auth/services/account.service";
-import { BillingAccountProfileStateService } from "@bitwarden/common/billing/abstractions";
 import { EventCollectionService, EventType } from "@bitwarden/common/dirt/event-logs";
 import { FeatureFlag } from "@bitwarden/common/enums/feature-flag.enum";
 import { ConfigService } from "@bitwarden/common/platform/abstractions/config/config.service";
@@ -165,24 +163,6 @@ export class VaultComponent implements OnInit, OnDestroy {
   protected allFilters$ = this.vaultPopupListFiltersService.allFilters$;
   protected cipherCount$ = this.vaultPopupItemsService.cipherCount$;
 
-  protected showPremiumSpotlight$ = combineLatest([
-    this.activeUserId$.pipe(
-      switchMap((userId) =>
-        this.nudgesService.showNudgeSpotlight$(NudgeType.PremiumUpgrade, userId),
-      ),
-    ),
-    this.showHasItemsVaultSpotlight$,
-  ]).pipe(
-    map(([showPremiumNudge, showHasItemsNudge]) => {
-      return showPremiumNudge && !showHasItemsNudge && this.premiumUpsellService.showUpsell();
-    }),
-    shareReplay({ bufferSize: 1, refCount: true }),
-  );
-
-  showPremiumDialog() {
-    PremiumUpgradeDialogComponent.open(this.dialogService);
-  }
-
   /** When true, show skeleton loading state with debouncing to prevent flicker */
   protected showSkeletonsLoaders$ = combineLatest([
     this.loading$,
@@ -234,7 +214,6 @@ export class VaultComponent implements OnInit, OnDestroy {
     private router: Router,
     private autoConfirmService: AutomaticUserConfirmationService,
     private toastService: ToastService,
-    private billingAccountService: BillingAccountProfileStateService,
     private liveAnnouncer: LiveAnnouncer,
     private i18nService: I18nService,
     private configService: ConfigService,
@@ -242,7 +221,6 @@ export class VaultComponent implements OnInit, OnDestroy {
     private vaultItemsTransferService: VaultItemsTransferService,
     private eventCollectionService: EventCollectionService,
     private organizationService: InternalOrganizationServiceAbstraction,
-    private premiumUpsellService: PremiumUpsellService,
   ) {
     combineLatest([
       this.vaultPopupItemsService.emptyVault$,

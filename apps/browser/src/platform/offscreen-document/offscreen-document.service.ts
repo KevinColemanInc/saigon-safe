@@ -2,6 +2,10 @@
 // @ts-strict-ignore
 import { LogService } from "@bitwarden/common/platform/abstractions/log.service";
 
+import {
+  browserExtensionApiKeys,
+  getChromeOffscreenApi,
+} from "../browser/browser-extension-api-helpers";
 import { OffscreenDocumentService } from "./abstractions/offscreen-document";
 
 export class DefaultOffscreenDocumentService implements OffscreenDocumentService {
@@ -10,7 +14,7 @@ export class DefaultOffscreenDocumentService implements OffscreenDocumentService
   constructor(private logService: LogService) {}
 
   offscreenApiSupported(): boolean {
-    return typeof chrome.offscreen !== "undefined";
+    return getChromeOffscreenApi() != null;
   }
 
   async withDocument<T>(
@@ -34,8 +38,13 @@ export class DefaultOffscreenDocumentService implements OffscreenDocumentService
   }
 
   private async create(reasons: chrome.offscreen.Reason[], justification: string): Promise<void> {
+    const offscreenApi = getChromeOffscreenApi();
+    if (typeof offscreenApi?.createDocument !== "function") {
+      return;
+    }
+
     try {
-      await chrome.offscreen.createDocument({
+      await offscreenApi[browserExtensionApiKeys.createDocument]({
         url: "offscreen-document/index.html",
         reasons,
         justification,
@@ -52,10 +61,20 @@ export class DefaultOffscreenDocumentService implements OffscreenDocumentService
   }
 
   private async close(): Promise<void> {
-    await chrome.offscreen.closeDocument();
+    const offscreenApi = getChromeOffscreenApi();
+    if (typeof offscreenApi?.closeDocument !== "function") {
+      return;
+    }
+
+    await offscreenApi[browserExtensionApiKeys.closeDocument]();
   }
 
   private async documentExists(): Promise<boolean> {
-    return await chrome.offscreen.hasDocument();
+    const offscreenApi = getChromeOffscreenApi();
+    if (typeof offscreenApi?.hasDocument !== "function") {
+      return false;
+    }
+
+    return await offscreenApi[browserExtensionApiKeys.hasDocument]();
   }
 }

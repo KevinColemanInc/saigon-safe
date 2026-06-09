@@ -1,20 +1,21 @@
 import { CommonModule } from "@angular/common";
-import { Component, OnDestroy, OnInit, viewChild } from "@angular/core";
-import { toSignal } from "@angular/core/rxjs-interop";
+import { Component, OnDestroy, OnInit } from "@angular/core";
 import { Router, RouterModule } from "@angular/router";
-import { firstValueFrom, map, switchMap } from "rxjs";
+import { firstValueFrom, switchMap } from "rxjs";
 
-import { PremiumBadgeComponent } from "@bitwarden/angular/billing/components/premium-badge";
 import { JslibModule } from "@bitwarden/angular/jslib.module";
 import { NudgesService, NudgeType } from "@bitwarden/angular/vault";
-import { BrowserPremiumUpgradePromptService } from "@bitwarden/browser/billing/popup/services/browser-premium-upgrade-prompt.service";
 import { AccountService } from "@bitwarden/common/auth/abstractions/account.service";
 import { getUserId } from "@bitwarden/common/auth/services/account.service";
 import { I18nService } from "@bitwarden/common/platform/abstractions/i18n.service";
-import { CipherArchiveService } from "@bitwarden/common/vault/abstractions/cipher-archive.service";
-import { PremiumUpgradePromptService } from "@bitwarden/common/vault/abstractions/premium-upgrade-prompt.service";
 import { SyncService } from "@bitwarden/common/vault/abstractions/sync/sync.service.abstraction";
-import { BerryComponent, ItemModule, ToastOptions, ToastService } from "@bitwarden/components";
+import {
+  BerryComponent,
+  IconModule,
+  ItemModule,
+  ToastOptions,
+  ToastService,
+} from "@bitwarden/components";
 
 import { PopOutComponent } from "../../../platform/popup/components/pop-out.component";
 import { PopupHeaderComponent } from "../../../platform/popup/layout/popup-header.component";
@@ -32,30 +33,12 @@ import { PopupPageComponent } from "../../../platform/popup/layout/popup-page.co
     PopupHeaderComponent,
     PopOutComponent,
     ItemModule,
+    IconModule,
     BerryComponent,
-    PremiumBadgeComponent,
-  ],
-  providers: [
-    { provide: PremiumUpgradePromptService, useClass: BrowserPremiumUpgradePromptService },
   ],
 })
 export class VaultSettingsComponent implements OnInit, OnDestroy {
-  private readonly premiumBadgeComponent = viewChild(PremiumBadgeComponent);
-
   lastSync = "--";
-  private userId$ = this.accountService.activeAccount$.pipe(getUserId);
-
-  protected readonly userCanArchive = toSignal(
-    this.userId$.pipe(switchMap((userId) => this.cipherArchiveService.userCanArchive$(userId))),
-  );
-
-  protected readonly userHasArchivedItems = toSignal(
-    this.userId$.pipe(
-      switchMap((userId) =>
-        this.cipherArchiveService.archivedCiphers$(userId).pipe(map((c) => c.length > 0)),
-      ),
-    ),
-  );
 
   protected emptyVaultImportBadge$ = this.accountService.activeAccount$.pipe(
     getUserId,
@@ -71,7 +54,6 @@ export class VaultSettingsComponent implements OnInit, OnDestroy {
     private i18nService: I18nService,
     private nudgeService: NudgesService,
     private accountService: AccountService,
-    private cipherArchiveService: CipherArchiveService,
   ) {}
 
   async ngOnInit() {
@@ -110,20 +92,6 @@ export class VaultSettingsComponent implements OnInit, OnDestroy {
       this.lastSync = last.toLocaleDateString() + " " + last.toLocaleTimeString();
     } else {
       this.lastSync = this.i18nService.t("never");
-    }
-  }
-
-  /**
-   * When a user can archive or has previously archived items, route them to
-   * the archive page. Otherwise, prompt them to upgrade to premium.
-   */
-  async conditionallyRouteToArchive(event: Event) {
-    event.preventDefault();
-    const premiumBadge = this.premiumBadgeComponent();
-    if (this.userCanArchive() || this.userHasArchivedItems()) {
-      await this.router.navigate(["/archive"]);
-    } else if (premiumBadge) {
-      await premiumBadge.promptForPremium(event);
     }
   }
 }

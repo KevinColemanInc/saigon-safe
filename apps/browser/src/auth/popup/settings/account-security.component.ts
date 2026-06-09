@@ -28,7 +28,6 @@ import { getFirstPolicy } from "@bitwarden/common/admin-console/services/policy/
 import { AccountService } from "@bitwarden/common/auth/abstractions/account.service";
 import { UserVerificationService } from "@bitwarden/common/auth/abstractions/user-verification/user-verification.service.abstraction";
 import { getUserId } from "@bitwarden/common/auth/services/account.service";
-import { PhishingDetectionSettingsServiceAbstraction } from "@bitwarden/common/dirt/services/abstractions/phishing-detection-settings.service.abstraction";
 import { FeatureFlag } from "@bitwarden/common/enums/feature-flag.enum";
 import { PinServiceAbstraction } from "@bitwarden/common/key-management/pin/pin.service.abstraction";
 import { VaultTimeoutSettingsService } from "@bitwarden/common/key-management/vault-timeout";
@@ -54,7 +53,6 @@ import {
   SelectModule,
   TypographyModule,
   ToastService,
-  SwitchComponent,
   CalloutModule,
   SpinnerComponent,
 } from "@bitwarden/components";
@@ -106,7 +104,6 @@ import { AwaitDesktopDialogComponent } from "./await-desktop-dialog.component";
     SelectModule,
     SessionTimeoutSettingsComponent,
     TypographyModule,
-    SwitchComponent,
     CalloutModule,
     SpinnerComponent,
   ],
@@ -124,7 +121,6 @@ export class AccountSecurityComponent implements OnInit, OnDestroy {
     biometric: false,
     requireMasterPasswordOnRestart: false,
     enableAutoBiometricsPrompt: true,
-    enablePhishingDetection: true,
   });
 
   protected showAccountSecurityNudge$: Observable<boolean> =
@@ -135,7 +131,6 @@ export class AccountSecurityComponent implements OnInit, OnDestroy {
       ),
     );
 
-  protected readonly phishingDetectionAvailable$: Observable<boolean>;
   protected readonly multiClientPasswordManagement$: Observable<boolean>;
 
   protected refreshTimeoutSettings$ = new BehaviorSubject<void>(undefined);
@@ -164,14 +159,10 @@ export class AccountSecurityComponent implements OnInit, OnDestroy {
     private vaultNudgesService: NudgesService,
     private validationService: ValidationService,
     private logService: LogService,
-    private phishingDetectionSettingsService: PhishingDetectionSettingsServiceAbstraction,
   ) {
     this.multiClientPasswordManagement$ = this.configService.getFeatureFlag$(
       FeatureFlag.PM32413_MultiClientPasswordManagement,
     );
-
-    // Check if user phishing detection available
-    this.phishingDetectionAvailable$ = this.phishingDetectionSettingsService.available$;
   }
 
   async ngOnInit() {
@@ -202,7 +193,6 @@ export class AccountSecurityComponent implements OnInit, OnDestroy {
       enableAutoBiometricsPrompt: await firstValueFrom(
         this.biometricStateService.promptAutomatically$,
       ),
-      enablePhishingDetection: await firstValueFrom(this.phishingDetectionSettingsService.enabled$),
     };
     this.form.patchValue(initialValues, { emitEvent: false });
 
@@ -330,15 +320,6 @@ export class AccountSecurityComponent implements OnInit, OnDestroy {
       )
       .subscribe();
 
-    this.form.controls.enablePhishingDetection.valueChanges
-      .pipe(
-        concatMap(async (enabled) => {
-          const userId = await firstValueFrom(this.accountService.activeAccount$.pipe(getUserId));
-          await this.phishingDetectionSettingsService.setEnabled(userId, enabled);
-        }),
-        takeUntil(this.destroy$),
-      )
-      .subscribe();
   }
 
   protected async dismissAccountSecurityNudge() {

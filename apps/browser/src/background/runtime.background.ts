@@ -6,7 +6,6 @@ import { LockService } from "@bitwarden/auth/common";
 import { AccountService } from "@bitwarden/common/auth/abstractions/account.service";
 import { AutofillOverlayVisibility, ExtensionCommand } from "@bitwarden/common/autofill/constants";
 import { AutofillSettingsServiceAbstraction } from "@bitwarden/common/autofill/services/autofill-settings.service";
-import { BillingAccountProfileStateService } from "@bitwarden/common/billing/abstractions/account/billing-account-profile-state.service";
 import { ProcessReloadServiceAbstraction } from "@bitwarden/common/key-management/abstractions/process-reload.service";
 import { ConfigService } from "@bitwarden/common/platform/abstractions/config/config.service";
 import { LogService } from "@bitwarden/common/platform/abstractions/log.service";
@@ -54,7 +53,6 @@ export default class RuntimeBackground {
     private messageListener: MessageListener,
     private accountService: AccountService,
     private readonly lockService: LockService,
-    private billingAccountProfileStateService: BillingAccountProfileStateService,
     private browserInitialInstallService: BrowserInitialInstallService,
   ) {
     // onInstalled listener must be wired up before anything else, so we do it in the ctor
@@ -75,6 +73,7 @@ export default class RuntimeBackground {
     }
 
     await this.environmentService.syncManagedEnvironment();
+    this.autofillService.initAutofillScriptInfrastructure();
     await this.checkOnInstalled();
 
     const backgroundMessageListener = (
@@ -89,7 +88,6 @@ export default class RuntimeBackground {
         BiometricsCommands.GetBiometricsStatusForUser,
         BiometricsCommands.SetBiometricUnlockKeyForUser,
         BiometricsCommands.CanEnableBiometricUnlock,
-        "getUserPremiumStatus",
         "getUrlAutofillTargetingRules",
       ];
 
@@ -238,15 +236,6 @@ export default class RuntimeBackground {
       }
       case BiometricsCommands.CanEnableBiometricUnlock: {
         return await this.main.biometricsService.canEnableBiometricUnlock();
-      }
-      case "getUserPremiumStatus": {
-        const activeUserId = await firstValueFrom(
-          this.accountService.activeAccount$.pipe(map((a) => a?.id)),
-        );
-        const result = await firstValueFrom(
-          this.billingAccountProfileStateService.hasPremiumFromAnySource$(activeUserId),
-        );
-        return result;
       }
       case "getUrlAutofillTargetingRules": {
         return await this.main.domainSettingsService.getTargetingRulesForUrl(sender.tab?.url);
@@ -514,9 +503,11 @@ export default class RuntimeBackground {
 
   private async checkOnInstalled() {
     setTimeout(async () => {
-      void this.autofillService.loadAutofillScriptsOnInstall();
-
       if (this.onInstalledReason != null) {
+        if (this.onInstalledReason === "install" || this.onInstalledReason === "update") {
+          void this.autofillService.loadAutofillScriptsOnInstall();
+        }
+
         if (
           this.onInstalledReason === "install" &&
           !(await firstValueFrom(this.browserInitialInstallService.extensionInstalled$))

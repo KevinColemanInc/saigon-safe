@@ -1,11 +1,10 @@
 import { CommonModule } from "@angular/common";
 import { Component, inject, OnDestroy } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { combineLatest, distinctUntilChanged, map, shareReplay } from "rxjs";
+import { combineLatest, distinctUntilChanged, EMPTY, map, shareReplay } from "rxjs";
 
 import { JslibModule } from "@bitwarden/angular/jslib.module";
 import { NoResults, NoSendsIcon } from "@bitwarden/assets/svg";
-import { BrowserPremiumUpgradePromptService } from "@bitwarden/browser/billing/popup/services/browser-premium-upgrade-prompt.service";
 import { VaultLoadingSkeletonComponent } from "@bitwarden/browser/vault/popup/components/vault-loading-skeleton/vault-loading-skeleton.component";
 import { SendType } from "@bitwarden/common/tools/send/types/send-type";
 import { PremiumUpgradePromptService } from "@bitwarden/common/vault/abstractions/premium-upgrade-prompt.service";
@@ -51,7 +50,10 @@ export type SendState = (typeof SendState)[keyof typeof SendState];
   providers: [
     {
       provide: PremiumUpgradePromptService,
-      useClass: BrowserPremiumUpgradePromptService,
+      useValue: {
+        upgradeConfirmed$: EMPTY,
+        promptForPremium: async () => {},
+      } satisfies PremiumUpgradePromptService,
     },
   ],
   imports: [

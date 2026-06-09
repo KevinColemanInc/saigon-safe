@@ -1,5 +1,3 @@
-import { EVENTS } from "@bitwarden/common/autofill/constants";
-
 import AutofillPageDetails from "../models/autofill-page-details";
 import { AutofillInlineMenuContentService } from "../overlay/inline-menu/abstractions/autofill-inline-menu-content.service";
 import { OverlayNotificationsContentService } from "../overlay/notifications/abstractions/overlay-notifications-content.service";
@@ -22,7 +20,6 @@ class AutofillInit implements AutofillInitInterface {
   private readonly sendExtensionMessage = sendExtensionMessage;
   private readonly collectAutofillContentService: CollectAutofillContentService;
   private readonly insertAutofillContentService: InsertAutofillContentService;
-  private collectPageDetailsOnLoadTimeout: number | NodeJS.Timeout | undefined;
   private lastContextMenuClickedElement: HTMLElement | null = null;
   private readonly extensionMessageHandlers: AutofillExtensionMessageHandlers = {
     collectPageDetails: ({ message }) => this.collectPageDetails(message),
@@ -67,31 +64,6 @@ class AutofillInit implements AutofillInitInterface {
   init() {
     this.setupExtensionMessageListeners();
     this.autofillOverlayContentService?.init();
-    this.collectPageDetailsOnLoad();
-  }
-
-  /**
-   * Triggers a collection of the page details from the
-   * background script, ensuring that autofill is ready
-   * to act on the page.
-   */
-  private collectPageDetailsOnLoad() {
-    if (globalThis.document.readyState === "complete") {
-      this.sendCollectDetailsMessage();
-    }
-
-    globalThis.addEventListener(EVENTS.LOAD, this.sendCollectDetailsMessage);
-  }
-
-  /**
-   * Sends a message to collect page details after a short delay.
-   */
-  private sendCollectDetailsMessage = () => {
-    this.clearCollectPageDetailsOnLoadTimeout();
-    this.collectPageDetailsOnLoadTimeout = setTimeout(
-      () => this.sendExtensionMessage("bgCollectPageDetails", { sender: "autofillInit" }),
-      750,
-    );
   };
 
   /**
@@ -176,15 +148,6 @@ class AutofillInit implements AutofillInitInterface {
   }
 
   /**
-   * Clears the send collect details message timeout.
-   */
-  private clearCollectPageDetailsOnLoadTimeout() {
-    if (this.collectPageDetailsOnLoadTimeout) {
-      clearTimeout(this.collectPageDetailsOnLoadTimeout);
-    }
-  }
-
-  /**
    * Sets up the extension message listeners for the content script.
    */
   private setupExtensionMessageListeners() {
@@ -255,8 +218,6 @@ class AutofillInit implements AutofillInitInterface {
    * listeners, timeouts, and object instances to prevent memory leaks.
    */
   destroy() {
-    this.clearCollectPageDetailsOnLoadTimeout();
-    globalThis.removeEventListener(EVENTS.LOAD, this.sendCollectDetailsMessage);
     globalThis.document.removeEventListener("contextmenu", this.handleContextMenuClick);
     chrome.runtime.onMessage.removeListener(this.handleExtensionMessage);
     this.collectAutofillContentService.destroy();

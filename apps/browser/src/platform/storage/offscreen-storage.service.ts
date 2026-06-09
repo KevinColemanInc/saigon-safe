@@ -1,6 +1,7 @@
 import { AbstractStorageService } from "@bitwarden/common/platform/abstractions/storage.service";
 import { StorageOptions } from "@bitwarden/common/platform/models/domain/storage-options";
 
+import { getOffscreenReason } from "../browser/browser-extension-api-helpers";
 import { BrowserApi } from "../browser/browser-api";
 import { OffscreenDocumentService } from "../offscreen-document/abstractions/offscreen-document";
 
@@ -13,7 +14,7 @@ export class OffscreenStorageService implements AbstractStorageService {
 
   async get<T>(key: string, options?: StorageOptions): Promise<T> {
     return await this.offscreenDocumentService.withDocument<T>(
-      [chrome.offscreen.Reason.LOCAL_STORAGE],
+      [getOffscreenReason("LOCAL_STORAGE")],
       "backup storage of user data",
       async () => {
         const response = await BrowserApi.sendMessageWithResponse<string>("localStorageGet", {
@@ -33,7 +34,7 @@ export class OffscreenStorageService implements AbstractStorageService {
 
   async save<T>(key: string, obj: T, options?: StorageOptions): Promise<void> {
     await this.offscreenDocumentService.withDocument(
-      [chrome.offscreen.Reason.LOCAL_STORAGE],
+      [getOffscreenReason("LOCAL_STORAGE")],
       "backup storage of user data",
       async () =>
         await BrowserApi.sendMessageWithResponse<void>("localStorageSave", {
@@ -44,7 +45,7 @@ export class OffscreenStorageService implements AbstractStorageService {
   }
   async remove(key: string, options?: StorageOptions): Promise<void> {
     await this.offscreenDocumentService.withDocument(
-      [chrome.offscreen.Reason.LOCAL_STORAGE],
+      [getOffscreenReason("LOCAL_STORAGE")],
       "backup storage of user data",
       async () =>
         await BrowserApi.sendMessageWithResponse<void>("localStorageRemove", {

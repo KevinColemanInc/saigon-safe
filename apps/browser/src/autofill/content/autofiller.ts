@@ -10,10 +10,11 @@ function loadAutofiller() {
   let pageHref: null | string = null;
   let filledThisHref = false;
   let delayFillTimeout: number;
-  let doFillInterval: number | NodeJS.Timeout;
+  let removeNavigationListeners: (() => void) | null = null;
   const handleExtensionDisconnect = () => {
-    clearDoFillInterval();
     clearDelayFillTimeout();
+    removeNavigationListeners?.();
+    chrome.runtime.onMessage.removeListener(handleExtensionMessage);
   };
   const handleExtensionMessage = (message: any) => {
     if (message.command === "fillForm" && pageHref === message.url) {
@@ -25,8 +26,7 @@ function loadAutofiller() {
   triggerUserFillOnLoad();
 
   function triggerUserFillOnLoad() {
-    clearDoFillInterval();
-    doFillInterval = setInterval(() => doFillIfNeeded(), 500);
+    doFillIfNeeded();
   }
 
   function doFillIfNeeded(force = false) {
@@ -53,20 +53,49 @@ function loadAutofiller() {
     }
   }
 
-  function clearDoFillInterval() {
-    if (doFillInterval) {
-      window.clearInterval(doFillInterval);
-    }
-  }
-
   function clearDelayFillTimeout() {
     if (delayFillTimeout) {
       window.clearTimeout(delayFillTimeout);
     }
   }
 
+  function patchHistoryMethod<K extends "pushState" | "replaceState">(methodName: K) {
+    const originalMethod = window.history[methodName];
+    const patchedMethod: typeof originalMethod = function (...args) {
+      const result = originalMethod.apply(this, args);
+      doFillIfNeeded();
+      return result;
+    };
+
+    window.history[methodName] = patchedMethod;
+
+    return () => {
+      window.history[methodName] = originalMethod;
+    };
+  }
+
+  function setupNavigationListeners() {
+    const handleLocationChange = () => doFillIfNeeded();
+    const removePushStatePatch = patchHistoryMethod("pushState");
+    const removeReplaceStatePatch = patchHistoryMethod("replaceState");
+    const navigationEvents: (keyof WindowEventMap)[] = ["pageshow", "popstate", "hashchange"];
+
+    navigationEvents.forEach((eventName) =>
+      window.addEventListener(eventName, handleLocationChange, { passive: true }),
+    );
+
+    return () => {
+      removePushStatePatch();
+      removeReplaceStatePatch();
+      navigationEvents.forEach((eventName) =>
+        window.removeEventListener(eventName, handleLocationChange),
+      );
+    };
+  }
+
   function setupExtensionEventListeners() {
     setupExtensionDisconnectAction(handleExtensionDisconnect);
     chrome.runtime.onMessage.addListener(handleExtensionMessage);
+    removeNavigationListeners = setupNavigationListeners();
   }
 }

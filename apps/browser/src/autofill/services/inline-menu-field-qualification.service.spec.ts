@@ -21,8 +21,7 @@ describe("InlineMenuFieldQualificationService", () => {
   });
 
   describe("isFieldForLoginForm", () => {
-    it("does not disqualify totp fields for premium users", () => {
-      inlineMenuFieldQualificationService["premiumEnabled"] = true;
+    it("qualifies totp fields for the inline menu", () => {
       const field = mock<AutofillField>({
         type: "text",
         autoCompleteType: "one-time-code",
@@ -33,21 +32,6 @@ describe("InlineMenuFieldQualificationService", () => {
 
       expect(inlineMenuFieldQualificationService.isFieldForLoginForm(field, pageDetails)).toBe(
         true,
-      );
-    });
-
-    it("disqualifies totp fields for non-premium users", () => {
-      inlineMenuFieldQualificationService["premiumEnabled"] = false;
-      const field = mock<AutofillField>({
-        type: "text",
-        autoCompleteType: "one-time-code",
-        htmlName: "totp",
-        htmlID: "totp",
-        placeholder: "totp",
-      });
-
-      expect(inlineMenuFieldQualificationService.isFieldForLoginForm(field, pageDetails)).toBe(
-        false,
       );
     });
 

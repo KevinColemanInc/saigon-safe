@@ -498,29 +498,6 @@ describe("AutofillInit", () => {
   });
 
   describe("destroy", () => {
-    it("clears the timeout used to collect page details on load", () => {
-      jest.spyOn(window, "clearTimeout");
-
-      autofillInit.init();
-      autofillInit.destroy();
-
-      expect(window.clearTimeout).toHaveBeenCalledWith(
-        autofillInit["collectPageDetailsOnLoadTimeout"],
-      );
-    });
-
-    it("removes the LOAD event listener", () => {
-      jest.spyOn(window, "removeEventListener");
-
-      autofillInit.init();
-      autofillInit.destroy();
-
-      expect(window.removeEventListener).toHaveBeenCalledWith(
-        "load",
-        autofillInit["sendCollectDetailsMessage"],
-      );
-    });
-
     it("removes the extension message listeners", () => {
       autofillInit.destroy();
 

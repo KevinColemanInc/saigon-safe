@@ -1,6 +1,3 @@
-import "@webcomponents/custom-elements";
-import "lit/polyfill-support.js";
-
 import { FocusableElement } from "tabbable";
 
 import { AuthenticationStatus } from "@bitwarden/common/auth/enums/authentication-status";
@@ -62,6 +59,7 @@ export class AutofillInlineMenuList extends AutofillInlineMenuPageElement {
   private isPasskeyAuthInProgress = false;
   private authStatus: AuthenticationStatus = AuthenticationStatus.Locked;
   private isInitialized = false;
+  private readonly totpCountdownIntervals = new Set<number | ReturnType<typeof setInterval>>();
   private readonly showCiphersPerPage = 6;
   private readonly headingBorderClass = "inline-menu-list-heading--bordered";
   private readonly inlineMenuListWindowMessageHandlers: AutofillInlineMenuListWindowMessageHandlers =
@@ -586,8 +584,9 @@ export class AutofillInlineMenuList extends AutofillInlineMenuPageElement {
    * Clears and resets the inline menu list container.
    */
   private resetInlineMenuContainer() {
+    this.clearTotpCountdownIntervals();
     if (this.inlineMenuListContainer) {
-      this.inlineMenuListContainer.innerHTML = "";
+      this.inlineMenuListContainer.replaceChildren();
       this.inlineMenuListContainer.classList.remove(
         "inline-menu-list-container--with-new-item-button",
       );
@@ -1273,7 +1272,7 @@ export class AutofillInlineMenuList extends AutofillInlineMenuPageElement {
       };
 
       updateCountdown();
-      setInterval(updateCountdown, 1000);
+      this.totpCountdownIntervals.add(setInterval(updateCountdown, 1000));
 
       return cipherIcon;
     }
@@ -1609,6 +1608,17 @@ export class AutofillInlineMenuList extends AutofillInlineMenuPageElement {
     this.setupGlobalListeners(this.inlineMenuListWindowMessageHandlers);
   }
 
+  disconnectedCallback() {
+    this.clearTotpCountdownIntervals();
+    if (this.cipherListScrollDebounceTimeout) {
+      clearTimeout(this.cipherListScrollDebounceTimeout);
+      this.cipherListScrollDebounceTimeout = 0;
+    }
+    globalThis.document.removeEventListener(EVENTS.MOUSEOUT, this.handleMouseOutEvent);
+    this.resizeObserver.disconnect();
+    super.disconnectedCallback();
+  }
+
   /**
    * Handles the resize observer event. Facilitates updating the height of the
    * inline menu list iframe when the height of the list changes.
@@ -1666,6 +1676,11 @@ export class AutofillInlineMenuList extends AutofillInlineMenuPageElement {
   private useEventHandlersMemo = (eventHandler: EventListener, memoIndex: string) => {
     return this.eventHandlersMemo[memoIndex] || (this.eventHandlersMemo[memoIndex] = eventHandler);
   };
+
+  private clearTotpCountdownIntervals() {
+    this.totpCountdownIntervals.forEach((intervalId) => clearInterval(intervalId));
+    this.totpCountdownIntervals.clear();
+  }
 
   /**
    * Focuses the next list item in the inline menu list. If the current list item is the last

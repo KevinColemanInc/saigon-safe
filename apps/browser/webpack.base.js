@@ -1,3 +1,4 @@
+const fs = require("fs");
 const path = require("path");
 const webpack = require("webpack");
 const HtmlWebpackPlugin = require("html-webpack-plugin");
@@ -21,6 +22,67 @@ module.exports.getEnv = function getEnv(params) {
 const DEFAULT_PARAMS = {
   outputPath: path.resolve(__dirname, "build"),
 };
+
+const COMMON_MAIN_TS_CONFIG_INCLUDES = [
+  "src/autofill/globals.d.ts",
+  "src/platform/globals.d.ts",
+  "src/popup/polyfills.ts",
+  "src/popup/main.ts",
+  "src/platform/background.ts",
+  "src/background/main.background.ts",
+  "src/autofill/content/trigger-autofill-script-injection.ts",
+  "src/autofill/content/bootstrap-autofill.ts",
+  "src/autofill/content/bootstrap-autofill-overlay.ts",
+  "src/autofill/content/bootstrap-autofill-overlay-menu.ts",
+  "src/autofill/content/bootstrap-autofill-overlay-notifications.ts",
+  "src/autofill/content/autofiller.ts",
+  "src/autofill/content/auto-submit-login.ts",
+  "src/autofill/content/context-menu-handler.ts",
+  "src/autofill/content/content-message-handler.ts",
+  "src/autofill/fido2/content/fido2-content-script.ts",
+  "src/autofill/fido2/content/fido2-page-script.ts",
+  "src/platform/ipc/content/ipc-content-script.ts",
+  "src/autofill/notification/bar.ts",
+  "src/autofill/overlay/inline-menu/pages/button/bootstrap-autofill-inline-menu-button.ts",
+  "src/autofill/overlay/inline-menu/pages/list/bootstrap-autofill-inline-menu-list.ts",
+  "src/autofill/overlay/inline-menu/pages/menu-container/bootstrap-autofill-inline-menu-container.ts",
+  "src/vault/content/send-on-installed-message.ts",
+  "src/vault/content/send-popup-open-message.ts",
+  "../../libs/common/src/autofill/constants",
+];
+
+const BACKGROUND_TS_CONFIG_INCLUDES = [
+  "src/autofill/globals.d.ts",
+  "src/platform/globals.d.ts",
+  "src/platform/background.ts",
+];
+
+function writeGeneratedTsConfig(fileName, include) {
+  const generatedConfigDir = path.resolve(
+    __dirname,
+    "../../node_modules/.cache/webpack-browser-tsconfig",
+  );
+  const tsconfigPath = path.join(generatedConfigDir, fileName);
+  const browserRoot = __dirname;
+
+  fs.mkdirSync(generatedConfigDir, { recursive: true });
+  fs.writeFileSync(
+    tsconfigPath,
+    JSON.stringify(
+      {
+        extends: path.relative(generatedConfigDir, path.resolve(__dirname, "tsconfig.json")),
+        include: include.map((entry) =>
+          path.relative(generatedConfigDir, path.resolve(browserRoot, entry)),
+        ),
+        exclude: ["**/*.spec.ts", "**/*.test.ts"],
+      },
+      null,
+      2,
+    ),
+  );
+
+  return tsconfigPath;
+}
 
 /**
  * @param {{
@@ -48,6 +110,24 @@ module.exports.buildConfig = function buildConfig(params) {
   }
 
   const { ENV, manifestVersion, browser } = module.exports.getEnv(params);
+  const mainTsConfigIncludes = [...COMMON_MAIN_TS_CONFIG_INCLUDES];
+
+  if (manifestVersion === 2) {
+    mainTsConfigIncludes.push("src/autofill/fido2/content/fido2-page-script-delay-append.mv2.ts");
+  }
+
+  if (manifestVersion === 3 && browser !== "firefox") {
+    mainTsConfigIncludes.push("src/platform/offscreen-document/offscreen-document.ts");
+  }
+
+  const mainTsConfigPath = writeGeneratedTsConfig(
+    `main-${browser}-mv${manifestVersion}.json`,
+    mainTsConfigIncludes,
+  );
+  const backgroundTsConfigPath = writeGeneratedTsConfig(
+    `background-${browser}-mv${manifestVersion}.json`,
+    BACKGROUND_TS_CONFIG_INCLUDES,
+  );
 
   console.log(`Building Manifest Version ${manifestVersion} app - ${params.configName} version`);
 
@@ -201,7 +281,7 @@ module.exports.buildConfig = function buildConfig(params) {
       chunkFilename: "chunk-[id].css",
     }),
     new AngularWebpackPlugin({
-      tsconfig: params.tsConfig,
+      tsconfig: mainTsConfigPath,
       entryModule: params.popup.entryModule,
       sourceMap: true,
     }),
@@ -375,8 +455,10 @@ module.exports.buildConfig = function buildConfig(params) {
       webassemblyModuleFilename: "assets/[modulehash].wasm",
       path: params.outputPath,
       clean: true,
+      globalObject: "globalThis",
       environment: {
         asyncFunction: true,
+        globalThis: true,
       },
     },
     module: {
@@ -464,12 +546,20 @@ module.exports.buildConfig = function buildConfig(params) {
       output: {
         filename: "background.js",
         path: params.outputPath,
+        globalObject: "globalThis",
+        environment: {
+          globalThis: true,
+        },
       },
       module: {
         rules: [
           {
             test: /\.tsx?$/,
             loader: "ts-loader",
+            options: {
+              configFile: backgroundTsConfigPath,
+              onlyCompileBundledFiles: true,
+            },
           },
         ],
       },

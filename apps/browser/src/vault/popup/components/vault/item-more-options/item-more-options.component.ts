@@ -1,22 +1,18 @@
 import { CommonModule } from "@angular/common";
 import { booleanAttribute, Component, input, Input } from "@angular/core";
 import { Router, RouterModule } from "@angular/router";
-import { BehaviorSubject, combineLatest, firstValueFrom, map, Observable, switchMap } from "rxjs";
+import { BehaviorSubject, combineLatest, firstValueFrom, map, switchMap } from "rxjs";
 import { filter } from "rxjs/operators";
 
 import { CollectionService } from "@bitwarden/admin-console/common";
-import { PremiumBadgeComponent } from "@bitwarden/angular/billing/components/premium-badge";
 import { JslibModule } from "@bitwarden/angular/jslib.module";
-import { BrowserPremiumUpgradePromptService } from "@bitwarden/browser/billing/popup/services/browser-premium-upgrade-prompt.service";
 import { OrganizationService } from "@bitwarden/common/admin-console/abstractions/organization/organization.service.abstraction";
 import { AccountService } from "@bitwarden/common/auth/abstractions/account.service";
 import { getUserId } from "@bitwarden/common/auth/services/account.service";
 import { DomainSettingsService } from "@bitwarden/common/autofill/services/domain-settings.service";
 import { I18nService } from "@bitwarden/common/platform/abstractions/i18n.service";
 import { CipherId, UserId } from "@bitwarden/common/types/guid";
-import { CipherArchiveService } from "@bitwarden/common/vault/abstractions/cipher-archive.service";
 import { CipherService } from "@bitwarden/common/vault/abstractions/cipher.service";
-import { PremiumUpgradePromptService } from "@bitwarden/common/vault/abstractions/premium-upgrade-prompt.service";
 import { CipherRepromptType, CipherType } from "@bitwarden/common/vault/enums";
 import { CipherAuthorizationService } from "@bitwarden/common/vault/services/cipher-authorization.service";
 import { RestrictedItemTypesService } from "@bitwarden/common/vault/services/restricted-item-types.service";
@@ -52,10 +48,6 @@ import {
     CommonModule,
     JslibModule,
     RouterModule,
-    PremiumBadgeComponent,
-  ],
-  providers: [
-    { provide: PremiumUpgradePromptService, useClass: BrowserPremiumUpgradePromptService },
   ],
 })
 export class ItemMoreOptionsComponent {
@@ -126,11 +118,6 @@ export class ItemMoreOptionsComponent {
     }),
   );
 
-  protected canArchive$: Observable<boolean> = this.accountService.activeAccount$.pipe(
-    getUserId,
-    switchMap((userId) => this.cipherArchiveService.userCanArchive$(userId)),
-  );
-
   protected canDelete$ = this._cipher$.pipe(
     switchMap((cipher) => this.cipherAuthorizationService.canDeleteCipher$(cipher)),
   );
@@ -148,7 +135,6 @@ export class ItemMoreOptionsComponent {
     private cipherAuthorizationService: CipherAuthorizationService,
     private collectionService: CollectionService,
     private restrictedItemTypesService: RestrictedItemTypesService,
-    private cipherArchiveService: CipherArchiveService,
     private domainSettingsService: DomainSettingsService,
   ) {}
 
@@ -358,31 +344,6 @@ export class ItemMoreOptionsComponent {
     this.toastService.showToast({
       variant: "success",
       message: this.i18nService.t("deletedItem"),
-    });
-  }
-
-  async archive() {
-    const repromptPassed = await this.passwordRepromptService.passwordRepromptCheck(this.cipher);
-    if (!repromptPassed) {
-      return;
-    }
-
-    const confirmed = await this.dialogService.openSimpleDialog({
-      title: { key: "archiveItem" },
-      content: { key: "archiveItemDialogContent" },
-      acceptButtonText: { key: "archiveVerb" },
-      type: "info",
-    });
-
-    if (!confirmed) {
-      return;
-    }
-
-    const activeUserId = await firstValueFrom(this.accountService.activeAccount$.pipe(getUserId));
-    await this.cipherArchiveService.archiveWithServer(this.cipher.id as CipherId, activeUserId);
-    this.toastService.showToast({
-      variant: "success",
-      message: this.i18nService.t("itemArchiveToast"),
     });
   }
 }

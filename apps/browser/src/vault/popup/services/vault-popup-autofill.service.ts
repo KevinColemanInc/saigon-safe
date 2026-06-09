@@ -53,10 +53,6 @@ type PendingSidebarAutofillClose = {
   urlChanged: boolean;
 };
 
-type ChromeSidePanelApi = {
-  close?: (options: { tabId?: number; windowId?: number }) => Promise<void>;
-};
-
 @Injectable({
   providedIn: "root",
 })
@@ -354,15 +350,11 @@ export class VaultPopupAutofillService {
       return;
     }
 
-    const chromeWithSidePanel = chrome as typeof chrome & {
-      sidePanel?: ChromeSidePanelApi;
-    };
-
     if (
       pendingSidebarAutofillClose.windowId != null &&
-      typeof chromeWithSidePanel.sidePanel?.close === "function"
+      typeof BrowserApi.getSidePanelApi()?.close === "function"
     ) {
-      await chromeWithSidePanel.sidePanel.close({
+      await BrowserApi.closeSidePanel({
         windowId: pendingSidebarAutofillClose.windowId,
       });
       return;

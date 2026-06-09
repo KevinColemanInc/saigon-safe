@@ -53,45 +53,13 @@ import {
   RemovePasswordComponent,
 } from "@bitwarden/key-management-ui";
 
-import { AccountSwitcherComponent } from "../auth/popup/account-switching/account-switcher.component";
 import { AuthExtensionRoute } from "../auth/popup/constants/auth-extension-route.constant";
 import { fido2AuthGuard } from "../auth/popup/guards/fido2-auth.guard";
 import { platformPopoutGuard } from "../auth/popup/guards/platform-popout.guard";
-import { AccountSecurityComponent } from "../auth/popup/settings/account-security.component";
-import { ChangePasswordPageComponent } from "../auth/popup/settings/change-password-page.component";
-import { ExtensionDeviceManagementComponent } from "../auth/popup/settings/extension-device-management.component";
-import { AutofillTriageComponent } from "../autofill/popup/autofill-triage/autofill-triage.component";
-import { Fido2Component } from "../autofill/popup/fido2/fido2.component";
-import { AutofillComponent } from "../autofill/popup/settings/autofill.component";
-import { BlockedDomainsComponent } from "../autofill/popup/settings/blocked-domains.component";
-import { ExcludedDomainsComponent } from "../autofill/popup/settings/excluded-domains.component";
-import { NotificationsSettingsComponent } from "../autofill/popup/settings/notifications.component";
-import { PremiumV2Component } from "../billing/popup/settings/premium-v2.component";
-import { PhishingWarningComponent } from "../dirt/phishing-detection/popup/phishing-warning.component";
-import { ProtectedByComponent } from "../dirt/phishing-detection/popup/protected-by-component";
 import BrowserPopupUtils from "../platform/browser/browser-popup-utils";
 import { popupRouterCacheGuard } from "../platform/popup/view-cache/popup-router-cache.service";
 import { RouteCacheOptions } from "../platform/services/popup-view-cache-background.service";
-import { CredentialGeneratorHistoryComponent } from "../tools/popup/generator/credential-generator-history.component";
-import { CredentialGeneratorComponent } from "../tools/popup/generator/credential-generator.component";
 import { filePickerPopoutGuard } from "../tools/popup/guards/file-picker-popout.guard";
-import { SendAddEditComponent as SendAddEditV2Component } from "../tools/popup/send-v2/add-edit/send-add-edit.component";
-import { SendCreatedComponent } from "../tools/popup/send-v2/send-created/send-created.component";
-import { SendV2Component } from "../tools/popup/send-v2/send-v2.component";
-import { AboutPageV2Component } from "../tools/popup/settings/about-page/about-page-v2.component";
-import { ExportBrowserV2Component } from "../tools/popup/settings/export/export-browser-v2.component";
-import { ImportBrowserV2Component } from "../tools/popup/settings/import/import-browser-v2.component";
-import { PrivacyDisclosurePageComponent } from "../tools/popup/settings/privacy-disclosure-page/privacy-disclosure-page.component";
-import { SettingsV2Component } from "../tools/popup/settings/settings-v2.component";
-import { AtRiskPasswordsComponent } from "../vault/popup/components/at-risk-passwords/at-risk-passwords.component";
-import { AddEditComponent } from "../vault/popup/components/vault/add-edit/add-edit.component";
-import { AssignCollections } from "../vault/popup/components/vault/assign-collections/assign-collections.component";
-import { AttachmentsComponent } from "../vault/popup/components/vault/attachments/attachments.component";
-import { IntroCarouselComponent } from "../vault/popup/components/vault/intro-carousel/intro-carousel.component";
-import { NewItemPageComponent } from "../vault/popup/components/vault/new-item-page/new-item-page.component";
-import { PasswordHistoryComponent } from "../vault/popup/components/vault/vault-password-history/vault-password-history.component";
-import { VaultComponent } from "../vault/popup/components/vault/vault.component";
-import { ViewComponent } from "../vault/popup/components/vault/view/view.component";
 import {
   atRiskPasswordAuthGuard,
   canAccessAtRiskPasswords,
@@ -99,14 +67,6 @@ import {
 } from "../vault/popup/guards/at-risk-passwords.guard";
 import { clearVaultStateGuard } from "../vault/popup/guards/clear-vault-state.guard";
 import { IntroCarouselGuard } from "../vault/popup/guards/intro-carousel.guard";
-import { AdminSettingsComponent } from "../vault/popup/settings/admin-settings.component";
-import { AppearanceComponent } from "../vault/popup/settings/appearance.component";
-import { ArchiveComponent } from "../vault/popup/settings/archive.component";
-import { DownloadBitwardenComponent } from "../vault/popup/settings/download-bitwarden.component";
-import { FoldersComponent } from "../vault/popup/settings/folders.component";
-import { MoreFromBitwardenPageComponent } from "../vault/popup/settings/more-from-bitwarden-page.component";
-import { TrashComponent } from "../vault/popup/settings/trash.component";
-import { VaultSettingsComponent } from "../vault/popup/settings/vault-settings.component";
 
 import { RouteElevation } from "./app-routing.animations";
 import {
@@ -134,6 +94,133 @@ const unauthRouteOverrides = {
   },
 };
 
+const loadFido2Component = () =>
+  import("../autofill/popup/fido2/fido2.component").then((m) => m.Fido2Component);
+const loadViewComponent = () =>
+  import("../vault/popup/components/vault/view/view.component").then((m) => m.ViewComponent);
+const loadPasswordHistoryComponent = () =>
+  import("../vault/popup/components/vault/vault-password-history/vault-password-history.component").then(
+    (m) => m.PasswordHistoryComponent,
+  );
+const loadNewItemPageComponent = () =>
+  import("../vault/popup/components/vault/new-item-page/new-item-page.component").then(
+    (m) => m.NewItemPageComponent,
+  );
+const loadAddEditComponent = () =>
+  import("../vault/popup/components/vault/add-edit/add-edit.component").then(
+    (m) => m.AddEditComponent,
+  );
+const loadAttachmentsComponent = () =>
+  import("../vault/popup/components/vault/attachments/attachments.component").then(
+    (m) => m.AttachmentsComponent,
+  );
+const loadCredentialGeneratorComponent = () =>
+  import("../tools/popup/generator/credential-generator.component").then(
+    (m) => m.CredentialGeneratorComponent,
+  );
+const loadCredentialGeneratorHistoryComponent = () =>
+  import("../tools/popup/generator/credential-generator-history.component").then(
+    (m) => m.CredentialGeneratorHistoryComponent,
+  );
+const loadImportBrowserComponent = () =>
+  import("../tools/popup/settings/import/import-browser-v2.component").then(
+    (m) => m.ImportBrowserV2Component,
+  );
+const loadExportBrowserComponent = () =>
+  import("../tools/popup/settings/export/export-browser-v2.component").then(
+    (m) => m.ExportBrowserV2Component,
+  );
+const loadAutofillComponent = () =>
+  import("../autofill/popup/settings/autofill.component").then((m) => m.AutofillComponent);
+const loadAccountSecurityComponent = () =>
+  import("../auth/popup/settings/account-security.component").then(
+    (m) => m.AccountSecurityComponent,
+  );
+const loadChangePasswordPageComponent = () =>
+  import("../auth/popup/settings/change-password-page.component").then(
+    (m) => m.ChangePasswordPageComponent,
+  );
+const loadExtensionDeviceManagementComponent = () =>
+  import("../auth/popup/settings/extension-device-management.component").then(
+    (m) => m.ExtensionDeviceManagementComponent,
+  );
+const loadNotificationsSettingsComponent = () =>
+  import("../autofill/popup/settings/notifications.component").then(
+    (m) => m.NotificationsSettingsComponent,
+  );
+const loadVaultSettingsComponent = () =>
+  import("../vault/popup/settings/vault-settings.component").then(
+    (m) => m.VaultSettingsComponent,
+  );
+const loadFoldersComponent = () =>
+  import("../vault/popup/settings/folders.component").then((m) => m.FoldersComponent);
+const loadBlockedDomainsComponent = () =>
+  import("../autofill/popup/settings/blocked-domains.component").then(
+    (m) => m.BlockedDomainsComponent,
+  );
+const loadExcludedDomainsComponent = () =>
+  import("../autofill/popup/settings/excluded-domains.component").then(
+    (m) => m.ExcludedDomainsComponent,
+  );
+const loadAppearanceComponent = () =>
+  import("../vault/popup/settings/appearance.component").then((m) => m.AppearanceComponent);
+const loadAdminSettingsComponent = () =>
+  import("../vault/popup/settings/admin-settings.component").then(
+    (m) => m.AdminSettingsComponent,
+  );
+const loadSendAddEditComponent = () =>
+  import("../tools/popup/send-v2/add-edit/send-add-edit.component").then(
+    (m) => m.SendAddEditComponent,
+  );
+const loadSendCreatedComponent = () =>
+  import("../tools/popup/send-v2/send-created/send-created.component").then(
+    (m) => m.SendCreatedComponent,
+  );
+const loadAutofillTriageComponent = () =>
+  import("../autofill/popup/autofill-triage/autofill-triage.component").then(
+    (m) => m.AutofillTriageComponent,
+  );
+const loadAssignCollectionsComponent = () =>
+  import("../vault/popup/components/vault/assign-collections/assign-collections.component").then(
+    (m) => m.AssignCollections,
+  );
+const loadAboutPageComponent = () =>
+  import("../tools/popup/settings/about-page/about-page-v2.component").then(
+    (m) => m.AboutPageV2Component,
+  );
+const loadPrivacyDisclosurePageComponent = () =>
+  import("../tools/popup/settings/privacy-disclosure-page/privacy-disclosure-page.component").then(
+    (m) => m.PrivacyDisclosurePageComponent,
+  );
+const loadMoreFromBitwardenPageComponent = () =>
+  import("../vault/popup/settings/more-from-bitwarden-page.component").then(
+    (m) => m.MoreFromBitwardenPageComponent,
+  );
+const loadDownloadBitwardenComponent = () =>
+  import("../vault/popup/settings/download-bitwarden.component").then(
+    (m) => m.DownloadBitwardenComponent,
+  );
+const loadIntroCarouselComponent = () =>
+  import("../vault/popup/components/vault/intro-carousel/intro-carousel.component").then(
+    (m) => m.IntroCarouselComponent,
+  );
+const loadVaultComponent = () =>
+  import("../vault/popup/components/vault/vault.component").then((m) => m.VaultComponent);
+const loadSettingsComponent = () =>
+  import("../tools/popup/settings/settings-v2.component").then((m) => m.SettingsV2Component);
+const loadSendComponent = () =>
+  import("../tools/popup/send-v2/send-v2.component").then((m) => m.SendV2Component);
+const loadAtRiskPasswordsComponent = () =>
+  import("../vault/popup/components/at-risk-passwords/at-risk-passwords.component").then(
+    (m) => m.AtRiskPasswordsComponent,
+  );
+const loadAccountSwitcherComponent = () =>
+  import("../auth/popup/account-switching/account-switcher.component").then(
+    (m) => m.AccountSwitcherComponent,
+  );
+const loadTrashComponent = () =>
+  import("../vault/popup/settings/trash.component").then((m) => m.TrashComponent);
+
 const routes: Routes = [
   {
     path: "",
@@ -156,7 +243,7 @@ const routes: Routes = [
   },
   {
     path: "fido2",
-    component: Fido2Component,
+    loadComponent: loadFido2Component,
     canActivate: [fido2AuthGuard],
     data: { elevation: 1 } satisfies RouteDataProperties,
   },
@@ -221,7 +308,7 @@ const routes: Routes = [
   },
   {
     path: "view-cipher",
-    component: ViewComponent,
+    loadComponent: loadViewComponent,
     canActivate: [authGuard],
     data: {
       // Above "trash"
@@ -230,13 +317,13 @@ const routes: Routes = [
   },
   {
     path: "cipher-password-history",
-    component: PasswordHistoryComponent,
+    loadComponent: loadPasswordHistoryComponent,
     canActivate: [authGuard],
     data: { elevation: 4 } satisfies RouteDataProperties,
   },
   {
     path: "new-item",
-    component: NewItemPageComponent,
+    loadComponent: loadNewItemPageComponent,
     canActivate: [
       authGuard,
       canAccessFeature(FeatureFlag.PM32009NewItemTypes, true, undefined, false),
@@ -245,14 +332,14 @@ const routes: Routes = [
   },
   {
     path: "add-cipher",
-    component: AddEditComponent,
+    loadComponent: loadAddEditComponent,
     canActivate: [authGuard, debounceNavigationGuard()],
     data: { elevation: 1, resetRouterCacheOnTabChange: true } satisfies RouteDataProperties,
     runGuardsAndResolvers: "always",
   },
   {
     path: "edit-cipher",
-    component: AddEditComponent,
+    loadComponent: loadAddEditComponent,
     canActivate: [authGuard, debounceNavigationGuard()],
     data: {
       // Above "trash"
@@ -263,49 +350,49 @@ const routes: Routes = [
   },
   {
     path: "attachments",
-    component: AttachmentsComponent,
+    loadComponent: loadAttachmentsComponent,
     canActivate: [authGuard, filePickerPopoutGuard()],
     data: { elevation: 4 } satisfies RouteDataProperties,
   },
   {
     path: "generator",
-    component: CredentialGeneratorComponent,
+    loadComponent: loadCredentialGeneratorComponent,
     canActivate: [authGuard],
     data: { elevation: 0 } satisfies RouteDataProperties,
   },
   {
     path: "generator-history",
-    component: CredentialGeneratorHistoryComponent,
+    loadComponent: loadCredentialGeneratorHistoryComponent,
     canActivate: [authGuard],
     data: { elevation: 1 } satisfies RouteDataProperties,
   },
   {
     path: "import",
-    component: ImportBrowserV2Component,
+    loadComponent: loadImportBrowserComponent,
     canActivate: [authGuard, filePickerPopoutGuard()],
     data: { elevation: 1 } satisfies RouteDataProperties,
   },
   {
     path: "export",
-    component: ExportBrowserV2Component,
+    loadComponent: loadExportBrowserComponent,
     canActivate: [authGuard],
     data: { elevation: 2 } satisfies RouteDataProperties,
   },
   {
     path: "autofill",
-    component: AutofillComponent,
+    loadComponent: loadAutofillComponent,
     canActivate: [authGuard],
     data: { elevation: 1 } satisfies RouteDataProperties,
   },
   {
     path: AuthExtensionRoute.AccountSecurity,
-    component: AccountSecurityComponent,
+    loadComponent: loadAccountSecurityComponent,
     canActivate: [authGuard],
     data: { elevation: 1 } satisfies RouteDataProperties,
   },
   {
     path: AuthExtensionRoute.SettingsPassword,
-    component: ChangePasswordPageComponent,
+    loadComponent: loadChangePasswordPageComponent,
     canActivate: [
       // TODO: PM-32419 - remove feature flag check
       canAccessFeature(FeatureFlag.PM32413_MultiClientPasswordManagement),
@@ -316,85 +403,79 @@ const routes: Routes = [
   },
   {
     path: AuthExtensionRoute.DeviceManagement,
-    component: ExtensionDeviceManagementComponent,
+    loadComponent: loadExtensionDeviceManagementComponent,
     canActivate: [authGuard],
     data: { elevation: 2 } satisfies RouteDataProperties,
   },
   {
     path: "notifications",
-    component: NotificationsSettingsComponent,
+    loadComponent: loadNotificationsSettingsComponent,
     canActivate: [authGuard],
     data: { elevation: 1 } satisfies RouteDataProperties,
   },
   {
     path: "vault-settings",
-    component: VaultSettingsComponent,
+    loadComponent: loadVaultSettingsComponent,
     canActivate: [authGuard],
     data: { elevation: 1 } satisfies RouteDataProperties,
   },
   {
     path: "folders",
-    component: FoldersComponent,
+    loadComponent: loadFoldersComponent,
     canActivate: [authGuard],
     data: { elevation: 2 } satisfies RouteDataProperties,
   },
   {
     path: "blocked-domains",
-    component: BlockedDomainsComponent,
+    loadComponent: loadBlockedDomainsComponent,
     canActivate: [authGuard],
     data: { elevation: 2 } satisfies RouteDataProperties,
   },
   {
     path: "excluded-domains",
-    component: ExcludedDomainsComponent,
+    loadComponent: loadExcludedDomainsComponent,
     canActivate: [authGuard],
     data: { elevation: 2 } satisfies RouteDataProperties,
   },
   {
-    path: "premium",
-    component: PremiumV2Component,
-    canActivate: [authGuard],
-    data: { elevation: 3 } satisfies RouteDataProperties,
-  },
-  {
     path: "appearance",
-    component: AppearanceComponent,
+    loadComponent: loadAppearanceComponent,
     canActivate: [authGuard],
     data: { elevation: 1 } satisfies RouteDataProperties,
   },
   {
     path: "admin",
-    component: AdminSettingsComponent,
+    loadComponent: loadAdminSettingsComponent,
     canActivate: [authGuard, canAccessAutoConfirmSettings],
     data: { elevation: 1 } satisfies RouteDataProperties,
   },
   {
     path: "clone-cipher",
-    component: AddEditComponent,
+    loadComponent: loadAddEditComponent,
     canActivate: [authGuard],
     data: { elevation: 1 } satisfies RouteDataProperties,
   },
   {
     path: "add-send",
-    component: SendAddEditV2Component,
+    loadComponent: loadSendAddEditComponent,
     canActivate: [authGuard, filePickerPopoutGuard()],
     data: { elevation: 1 } satisfies RouteDataProperties,
   },
   {
     path: "edit-send",
-    component: SendAddEditV2Component,
+    loadComponent: loadSendAddEditComponent,
     canActivate: [authGuard],
     data: { elevation: 1 } satisfies RouteDataProperties,
   },
   {
     path: "send-created",
-    component: SendCreatedComponent,
+    loadComponent: loadSendCreatedComponent,
     canActivate: [authGuard],
     data: { elevation: 1 } satisfies RouteDataProperties,
   },
   {
     path: "autofill-triage",
-    component: AutofillTriageComponent,
+    loadComponent: loadAutofillTriageComponent,
     canActivate: [authGuard],
     data: { elevation: 1 } satisfies RouteDataProperties,
   },
@@ -656,31 +737,31 @@ const routes: Routes = [
   },
   {
     path: "assign-collections",
-    component: AssignCollections,
+    loadComponent: loadAssignCollectionsComponent,
     canActivate: [authGuard],
     data: { elevation: 1 } satisfies RouteDataProperties,
   },
   {
     path: "about",
-    component: AboutPageV2Component,
+    loadComponent: loadAboutPageComponent,
     canActivate: [authGuard],
     data: { elevation: 1 } satisfies RouteDataProperties,
   },
   {
     path: "privacy-disclosure",
-    component: PrivacyDisclosurePageComponent,
+    loadComponent: loadPrivacyDisclosurePageComponent,
     canActivate: [authGuard],
     data: { elevation: 2 } satisfies RouteDataProperties,
   },
   {
     path: "more-from-bitwarden",
-    component: MoreFromBitwardenPageComponent,
+    loadComponent: loadMoreFromBitwardenPageComponent,
     canActivate: [authGuard],
     data: { elevation: 2 } satisfies RouteDataProperties,
   },
   {
     path: "download-bitwarden",
-    component: DownloadBitwardenComponent,
+    loadComponent: loadDownloadBitwardenComponent,
     canActivate: [authGuard],
     data: { elevation: 2 } satisfies RouteDataProperties,
   },
@@ -692,7 +773,7 @@ const routes: Routes = [
     children: [
       {
         path: "",
-        component: IntroCarouselComponent,
+        loadComponent: loadIntroCarouselComponent,
         data: {
           pageIcon: null,
           hideFooter: true,
@@ -735,26 +816,26 @@ const routes: Routes = [
       },
       {
         path: "vault",
-        component: VaultComponent,
+        loadComponent: loadVaultComponent,
         canActivate: [authGuard],
         canDeactivate: [clearVaultStateGuard],
         data: { elevation: 0 } satisfies RouteDataProperties,
       },
       {
         path: "generator",
-        component: CredentialGeneratorComponent,
+        loadComponent: loadCredentialGeneratorComponent,
         canActivate: [authGuard],
         data: { elevation: 0 } satisfies RouteDataProperties,
       },
       {
         path: "settings",
-        component: SettingsV2Component,
+        loadComponent: loadSettingsComponent,
         canActivate: [authGuard],
         data: { elevation: 0 } satisfies RouteDataProperties,
       },
       {
         path: "send",
-        component: SendV2Component,
+        loadComponent: loadSendComponent,
         canActivate: [authGuard],
         data: { elevation: 0 } satisfies RouteDataProperties,
       },
@@ -762,50 +843,24 @@ const routes: Routes = [
   },
   {
     path: "at-risk-passwords",
-    component: AtRiskPasswordsComponent,
+    loadComponent: loadAtRiskPasswordsComponent,
     canActivate: [atRiskPasswordAuthGuard, canAccessAtRiskPasswords, hasAtRiskPasswords],
   },
   {
     path: AuthExtensionRoute.AccountSwitcher,
-    component: AccountSwitcherComponent,
+    loadComponent: loadAccountSwitcherComponent,
     data: { elevation: 4, doNotSaveUrl: true } satisfies RouteDataProperties,
   },
   {
     path: "trash",
-    component: TrashComponent,
-    canActivate: [authGuard],
-    data: { elevation: 2 } satisfies RouteDataProperties,
-  },
-  {
-    path: "archive",
-    component: ArchiveComponent,
+    loadComponent: loadTrashComponent,
     canActivate: [authGuard],
     data: { elevation: 2 } satisfies RouteDataProperties,
   },
   {
     path: "security",
     component: AnonLayoutWrapperComponent,
-    children: [
-      {
-        path: "phishing-warning",
-        children: [
-          {
-            path: "",
-            component: PhishingWarningComponent,
-          },
-          {
-            path: "",
-            component: ProtectedByComponent,
-            outlet: "secondary",
-          },
-        ],
-        data: {
-          pageIcon: null,
-          hideBackgroundIllustration: true,
-          showReadonlyHostname: true,
-        } satisfies AnonLayoutWrapperData,
-      },
-    ],
+    children: [],
   },
 ];
 

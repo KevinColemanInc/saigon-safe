@@ -12,6 +12,10 @@ import { TabMessage } from "../../types/tab-messages";
 import { BrowserPlatformUtilsService } from "../services/platform-utils/browser-platform-utils.service";
 
 import { registerContentScriptsPolyfill } from "./browser-api.register-content-scripts-polyfill";
+import {
+  browserExtensionApiKeys,
+  getChromeSidePanelApi,
+} from "./browser-extension-api-helpers";
 
 export class BrowserApi {
   static isWebExtensionsApi: boolean = typeof browser !== "undefined";
@@ -674,18 +678,27 @@ export class BrowserApi {
    * Whether the Chrome Side Panel API is available (Chrome 114+).
    */
   static get isSidePanelApiSupported(): boolean {
-    return typeof chrome !== "undefined" && typeof chrome.sidePanel !== "undefined";
+    return getChromeSidePanelApi() != null;
   }
 
   /**
-   * Opens the extension's side panel for a specific tab.
+   * Returns the side panel API when it is supported by the current browser.
+   */
+  static getSidePanelApi() {
+    return getChromeSidePanelApi();
+  }
+
+  /**
+   * Opens the extension's side panel.
    * Must be called in response to a user gesture (context menu click qualifies).
    */
-  static async openSidePanel(options: { tabId: number }): Promise<void> {
-    if (!BrowserApi.isSidePanelApiSupported) {
+  static async openSidePanel(options: { tabId?: number; windowId?: number }): Promise<void> {
+    const sidePanelApi = BrowserApi.getSidePanelApi();
+    if (typeof sidePanelApi?.open !== "function") {
       return;
     }
-    await chrome.sidePanel.open({ tabId: options.tabId });
+
+    await sidePanelApi[browserExtensionApiKeys.open](options);
   }
 
   /**
@@ -696,10 +709,24 @@ export class BrowserApi {
     enabled?: boolean;
     tabId?: number;
   }): Promise<void> {
-    if (!BrowserApi.isSidePanelApiSupported) {
+    const sidePanelApi = BrowserApi.getSidePanelApi();
+    if (typeof sidePanelApi?.setOptions !== "function") {
       return;
     }
-    await chrome.sidePanel.setOptions(options);
+
+    await sidePanelApi[browserExtensionApiKeys.setOptions](options);
+  }
+
+  /**
+   * Closes the extension's side panel for a specific window when supported.
+   */
+  static async closeSidePanel(options: { windowId: number }): Promise<void> {
+    const sidePanelApi = BrowserApi.getSidePanelApi();
+    if (typeof sidePanelApi?.close !== "function") {
+      return;
+    }
+
+    await sidePanelApi[browserExtensionApiKeys.close](options);
   }
 
   static sendMessage(subscriber: string, arg: any = {}) {

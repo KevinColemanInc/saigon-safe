@@ -13,10 +13,6 @@ import { BrowserApi } from "../browser/browser-api";
 
 const MAIN_SIDE_PANEL_PATH = "popup/index.html?uilocation=sidebar";
 
-type ChromeSidePanelApi = {
-  open?: (options: { tabId?: number; windowId?: number }) => Promise<void>;
-};
-
 export class BrowserActionsService implements ActionsService {
   private activeAccountStatus: AuthenticationStatus | null = null;
 
@@ -93,11 +89,7 @@ export class BrowserActionsService implements ActionsService {
   }
 
   private async openChromeSidePanel(tab?: chrome.tabs.Tab): Promise<void> {
-    const chromeWithSidePanel = chrome as typeof chrome & {
-      sidePanel?: ChromeSidePanelApi;
-    };
-
-    if (typeof chromeWithSidePanel.sidePanel?.open !== "function") {
+    if (typeof BrowserApi.getSidePanelApi()?.open !== "function") {
       this.logService.warning("No sidePanel.open function found on the Chrome extension runtime.");
       return;
     }
@@ -119,7 +111,7 @@ export class BrowserActionsService implements ActionsService {
       ...(targetTabId != null ? { tabId: targetTabId } : {}),
     });
 
-    await chromeWithSidePanel.sidePanel.open(
+    await BrowserApi.openSidePanel(
       targetTabId != null
         ? { tabId: targetTabId, windowId: targetWindowId }
         : { windowId: targetWindowId },

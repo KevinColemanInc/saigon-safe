@@ -3,7 +3,7 @@ import { ComponentFixture, fakeAsync, TestBed, tick } from "@angular/core/testin
 import { By } from "@angular/platform-browser";
 import { ActivatedRoute } from "@angular/router";
 import { mock } from "jest-mock-extended";
-import { firstValueFrom, of, BehaviorSubject } from "rxjs";
+import { firstValueFrom, of } from "rxjs";
 
 import { CollectionService } from "@bitwarden/admin-console/common";
 import { NudgesService } from "@bitwarden/angular/vault";
@@ -16,8 +16,6 @@ import { PolicyType } from "@bitwarden/common/admin-console/enums";
 import { Policy } from "@bitwarden/common/admin-console/models/domain/policy";
 import { AccountService } from "@bitwarden/common/auth/abstractions/account.service";
 import { UserVerificationService } from "@bitwarden/common/auth/abstractions/user-verification/user-verification.service.abstraction";
-import { BillingAccountProfileStateService } from "@bitwarden/common/billing/abstractions";
-import { PhishingDetectionSettingsServiceAbstraction } from "@bitwarden/common/dirt/services/abstractions/phishing-detection-settings.service.abstraction";
 import { PinServiceAbstraction } from "@bitwarden/common/key-management/pin/pin.service.abstraction";
 import { VaultTimeoutSettingsService } from "@bitwarden/common/key-management/vault-timeout";
 import { ProfileResponse } from "@bitwarden/common/models/response/profile.response";
@@ -76,7 +74,6 @@ describe("AccountSecurityComponent", () => {
 
   const accountService: FakeAccountService = mockAccountServiceWith(mockUserId);
   const apiService = mock<ApiService>();
-  const billingService = mock<BillingAccountProfileStateService>();
   const biometricStateService = mock<BiometricStateService>();
   const biometricsService = mock<BiometricsService>();
   const configService = mock<ConfigService>();
@@ -84,7 +81,6 @@ describe("AccountSecurityComponent", () => {
   const keyService = mock<KeyService>();
   const lockService = mock<LockService>();
   const policyService = mock<PolicyService>();
-  const phishingDetectionSettingsService = mock<PhishingDetectionSettingsServiceAbstraction>();
   const pinServiceAbstraction = mock<PinServiceAbstraction>();
   const platformUtilsService = mock<PlatformUtilsService>();
   const userVerificationService = mock<UserVerificationService>();
@@ -92,11 +88,6 @@ describe("AccountSecurityComponent", () => {
   const vaultNudgesService = mock<NudgesService>();
   const vaultTimeoutSettingsService = mock<VaultTimeoutSettingsService>();
   const mockI18nService = mock<I18nService>();
-
-  // Mock subjects to control the phishing detection observables
-  let phishingAvailableSubject: BehaviorSubject<boolean>;
-  let phishingEnabledSubject: BehaviorSubject<boolean>;
-
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       providers: [
@@ -104,10 +95,6 @@ describe("AccountSecurityComponent", () => {
         { provide: AccountSecurityComponent, useValue: mock<AccountSecurityComponent>() },
         { provide: ActivatedRoute, useValue: mock<ActivatedRoute>() },
         { provide: ApiService, useValue: apiService },
-        {
-          provide: BillingAccountProfileStateService,
-          useValue: billingService,
-        },
         { provide: BiometricsService, useValue: biometricsService },
         { provide: BiometricStateService, useValue: biometricStateService },
         { provide: CipherService, useValue: mock<CipherService>() },
@@ -123,10 +110,6 @@ describe("AccountSecurityComponent", () => {
         { provide: NudgesService, useValue: vaultNudgesService },
         { provide: OrganizationService, useValue: mock<OrganizationService>() },
         { provide: PinServiceAbstraction, useValue: pinServiceAbstraction },
-        {
-          provide: PhishingDetectionSettingsServiceAbstraction,
-          useValue: phishingDetectionSettingsService,
-        },
         { provide: PlatformUtilsService, useValue: platformUtilsService },
         { provide: PolicyService, useValue: policyService },
         { provide: PopupRouterCacheService, useValue: mock<PopupRouterCacheService>() },
@@ -167,20 +150,11 @@ describe("AccountSecurityComponent", () => {
     biometricStateService.getBiometricUnlockSessionReady.mockResolvedValue(true);
     pinServiceAbstraction.isPinSet.mockResolvedValue(false);
     configService.getFeatureFlag$.mockReturnValue(of(false));
-    billingService.hasPremiumPersonally$.mockReturnValue(of(true));
     mockI18nService.t.mockImplementation((key) => `${key}-used-i18n`);
     userVerificationService.hasMasterPassword.mockResolvedValue(true);
     keyService.getUserKey.mockResolvedValue(mock());
 
     policyService.policiesByType$.mockReturnValue(of([null]));
-
-    // Mock readonly observables for phishing detection using BehaviorSubjects so
-    // tests can push different values after component creation.
-    phishingAvailableSubject = new BehaviorSubject<boolean>(true);
-    phishingEnabledSubject = new BehaviorSubject<boolean>(true);
-
-    (phishingDetectionSettingsService.available$ as any) = phishingAvailableSubject.asObservable();
-    (phishingDetectionSettingsService.enabled$ as any) = phishingEnabledSubject.asObservable();
 
     fixture = TestBed.createComponent(AccountSecurityComponent);
     component = fixture.componentInstance;
@@ -295,59 +269,6 @@ describe("AccountSecurityComponent", () => {
 
     const pinInputElement = fixture.debugElement.query(By.css("#pin"));
     expect(pinInputElement).toBeNull();
-  });
-
-  describe("phishing detection UI and setting", () => {
-    it("updates phishing detection setting when form value changes", async () => {
-      policyService.policiesByType$.mockReturnValue(of([null]));
-
-      phishingAvailableSubject.next(true);
-      phishingEnabledSubject.next(true);
-
-      // Init component
-      await component.ngOnInit();
-      fixture.detectChanges();
-
-      // Initial form value should match enabled$ observable defaulting to true
-      expect(component.form.controls.enablePhishingDetection.value).toBe(true);
-
-      // Change the form value to false
-      component.form.controls.enablePhishingDetection.setValue(false);
-      fixture.detectChanges();
-      // Wait briefly to allow any debounced or async valueChanges handlers to run
-      // fixture.whenStable() does not work here
-      await new Promise((resolve) => setTimeout(resolve, 0));
-
-      expect(phishingDetectionSettingsService.setEnabled).toHaveBeenCalledWith(mockUserId, false);
-    });
-
-    it("shows phishing detection element when available$ is true", async () => {
-      policyService.policiesByType$.mockReturnValue(of([null]));
-      phishingAvailableSubject.next(true);
-      phishingEnabledSubject.next(true);
-
-      await component.ngOnInit();
-      fixture.detectChanges();
-
-      const phishingDetectionElement = fixture.debugElement.query(
-        By.css("#phishingDetectionAction"),
-      );
-      expect(phishingDetectionElement).not.toBeNull();
-    });
-
-    it("hides phishing detection element when available$ is false", async () => {
-      policyService.policiesByType$.mockReturnValue(of([null]));
-      phishingAvailableSubject.next(false);
-      phishingEnabledSubject.next(true);
-
-      await component.ngOnInit();
-      fixture.detectChanges();
-
-      const phishingDetectionElement = fixture.debugElement.query(
-        By.css("#phishingDetectionAction"),
-      );
-      expect(phishingDetectionElement).toBeNull();
-    });
   });
 
   describe("updateBiometric", () => {

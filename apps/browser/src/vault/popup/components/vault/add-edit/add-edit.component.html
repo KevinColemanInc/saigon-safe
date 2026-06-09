@@ -1,5 +1,3 @@
-@let previouslyCouldArchive = !(userCanArchive$ | async) && config?.originalCipher?.archivedDate;
-
 <popup-page>
   <popup-header
     slot="header"
@@ -33,7 +31,7 @@
 
   <popup-footer slot="footer">
     <button bitButton type="submit" form="cipherForm" buttonType="primary" #submitBtn>
-      {{ (previouslyCouldArchive ? "unarchiveAndSave" : "save") | i18n }}
+      {{ "save" | i18n }}
     </button>
 
     <button (click)="handleBackButton()" bitButton type="button" buttonType="secondary">

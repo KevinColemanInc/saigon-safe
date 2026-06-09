@@ -72,6 +72,7 @@ import { DesktopSyncVerificationDialogComponent } from "./components/desktop-syn
   standalone: false,
 })
 export class AppComponent implements OnInit, OnDestroy {
+  private readonly activityWriteThrottleMs = 1000;
   private compactModeService = inject(PopupCompactModeService);
   private sdkService = inject(SdkService);
 
@@ -318,7 +319,10 @@ export class AppComponent implements OnInit, OnDestroy {
     }
 
     const now = new Date();
-    if (this.lastActivity != null && now.getTime() - this.lastActivity.getTime() < 250) {
+    if (
+      this.lastActivity != null &&
+      now.getTime() - this.lastActivity.getTime() < this.activityWriteThrottleMs
+    ) {
       return;
     }
 

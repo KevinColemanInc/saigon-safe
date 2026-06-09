@@ -101,6 +101,13 @@ export class LocalBackedSessionStorageService
       this.keyGenerationService,
     );
 
+    this.updates$.subscribe((update) => {
+      this.broadcastMessage({
+        action: "subject_update",
+        data: update,
+      });
+    });
+
     BrowserApi.addListener(chrome.runtime.onConnect, (port) => {
       if (port.name !== portName(chrome.storage.session)) {
         return;
@@ -121,12 +128,6 @@ export class LocalBackedSessionStorageService
       this.sendMessageTo(port, {
         action: "initialization",
         data: Array.from(Object.keys(this.cache)),
-      });
-      this.updates$.subscribe((update) => {
-        this.broadcastMessage({
-          action: "subject_update",
-          data: update,
-        });
       });
     });
   }

@@ -58,6 +58,7 @@ export class CollectAutofillContentService implements CollectAutofillContentServ
   private mutationsQueue: MutationRecord[][] = [];
   private updateAfterMutationIdleCallback: number | NodeJS.Timeout | null = null;
   private pendingOverlaySetup: Map<Element, NodeJS.Timeout | number> = new Map();
+  private observedTopLayerCandidates = new WeakSet<Element>();
   private readonly overlaySetupDelayMs = 100;
   private shadowDomCheckTimeout: NodeJS.Timeout | number | null = null;
   private pendingShadowDomCheck = false;
@@ -1371,20 +1372,23 @@ export class CollectAutofillContentService implements CollectAutofillContentServ
       const ownedTags = overlayService.getOwnedInlineMenuTagNames() || [];
       this.ownedExperienceTagNames = ownedTags;
 
-      if (!ownedTags.includes(element.tagName)) {
-        const toggleListener = (event: Event) => {
-          if ((event as ToggleEvent).newState === "open") {
-            // Add a slight delay (but faster than a user's reaction), to ensure the layer
-            // positioning happens after any triggered toggle has completed.
-            setTimeout(() => {
-              overlayService.refreshMenuLayerPosition();
-            }, 100);
-          }
-        };
-        element.addEventListener("toggle", toggleListener);
-
-        overlayService.refreshMenuLayerPosition();
+      if (ownedTags.includes(element.tagName) || this.observedTopLayerCandidates.has(element)) {
+        return;
       }
+
+      this.observedTopLayerCandidates.add(element);
+      const toggleListener = (event: Event) => {
+        if ((event as ToggleEvent).newState === "open") {
+          // Add a slight delay (but faster than a user's reaction), to ensure the layer
+          // positioning happens after any triggered toggle has completed.
+          setTimeout(() => {
+            overlayService.refreshMenuLayerPosition();
+          }, 100);
+        }
+      };
+      element.addEventListener("toggle", toggleListener);
+
+      overlayService.refreshMenuLayerPosition();
     }
   };
 

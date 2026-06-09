@@ -97,7 +97,6 @@ describe("AutofillService", () => {
   const logService = mock<LogService>();
   const policyService = mock<PolicyService>();
   const userVerificationService = mock<UserVerificationService>();
-  const billingAccountProfileStateService = mock<BillingAccountProfileStateService>();
   const platformUtilsService = mock<PlatformUtilsService>();
   let activeAccountStatusMock$: BehaviorSubject<AuthenticationStatus>;
   let authService: MockProxy<AuthService>;
@@ -111,6 +110,7 @@ describe("AutofillService", () => {
   let enableAddedLoginPromptMock$: BehaviorSubject<boolean>;
   let userNotificationsSettings: MockProxy<UserNotificationSettingsServiceAbstraction>;
   let messageListener: MockProxy<MessageListener>;
+  let billingAccountProfileStateService: MockProxy<BillingAccountProfileStateService>;
 
   beforeEach(() => {
     configService = mock<ConfigService>();
@@ -151,6 +151,8 @@ describe("AutofillService", () => {
     activeAccountStatusMock$ = new BehaviorSubject(AuthenticationStatus.Unlocked);
     authService = mock<AuthService>();
     authService.activeAccountStatus$ = activeAccountStatusMock$;
+    billingAccountProfileStateService = mock<BillingAccountProfileStateService>();
+    billingAccountProfileStateService.hasPremiumFromAnySource$.mockReturnValue(of(true));
     messageListener = mock<MessageListener>();
     enableRoutingAnimationMock$ = new BehaviorSubject(true);
     enableAutofillAnimationMock$ = new BehaviorSubject(true);
@@ -992,9 +994,6 @@ describe("AutofillService", () => {
     it("returns a TOTP value", async () => {
       const totpCode = "123456";
       autofillOptions.cipher.login.totp = "totp";
-      jest
-        .spyOn(billingAccountProfileStateService, "hasPremiumFromAnySource$")
-        .mockImplementation(() => of(true));
       jest.spyOn(autofillService, "getShouldAutoCopyTotp").mockResolvedValue(true);
       totpService.getCode$.mockReturnValue(of({ code: totpCode, period: 30 }));
 
@@ -1005,16 +1004,13 @@ describe("AutofillService", () => {
       expect(autofillResult).toBe(totpCode);
     });
 
-    it("does not return a TOTP value if the user does not have premium features", async () => {
+    it("does not return a TOTP value if auto copy is disabled", async () => {
       autofillOptions.cipher.login.totp = "totp";
-      jest
-        .spyOn(billingAccountProfileStateService, "hasPremiumFromAnySource$")
-        .mockImplementation(() => of(false));
-      jest.spyOn(autofillService, "getShouldAutoCopyTotp").mockResolvedValue(true);
+      jest.spyOn(autofillService, "getShouldAutoCopyTotp").mockResolvedValue(false);
 
       const autofillResult = await autofillService.doAutoFill(autofillOptions);
 
-      expect(autofillService.getShouldAutoCopyTotp).not.toHaveBeenCalled();
+      expect(autofillService.getShouldAutoCopyTotp).toHaveBeenCalled();
       expect(totpService.getCode$).not.toHaveBeenCalled();
       expect(autofillResult).toBeNull();
     });
@@ -1040,24 +1036,9 @@ describe("AutofillService", () => {
       expect(autofillResult).toBeNull();
     });
 
-    it("returns a null value if the user cannot access premium and the organization does not use TOTP", async () => {
-      autofillOptions.cipher.login.totp = "totp";
-      autofillOptions.cipher.organizationUseTotp = false;
-      jest
-        .spyOn(billingAccountProfileStateService, "hasPremiumFromAnySource$")
-        .mockImplementation(() => of(false));
-
-      const autofillResult = await autofillService.doAutoFill(autofillOptions);
-
-      expect(autofillResult).toBeNull();
-    });
-
     it("returns a null value if the user has disabled `auto TOTP copy`", async () => {
       autofillOptions.cipher.login.totp = "totp";
       autofillOptions.cipher.organizationUseTotp = true;
-      jest
-        .spyOn(billingAccountProfileStateService, "hasPremiumFromAnySource$")
-        .mockImplementation(() => of(true));
       jest.spyOn(autofillService, "getShouldAutoCopyTotp").mockResolvedValue(false);
       jest.spyOn(totpService, "getCode$");
 

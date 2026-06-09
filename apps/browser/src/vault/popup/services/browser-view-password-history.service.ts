@@ -5,7 +5,7 @@ import { ViewPasswordHistoryService } from "@bitwarden/common/vault/abstractions
 import { CipherView } from "@bitwarden/common/vault/models/view/cipher.view";
 
 /**
- * This class handles the premium upgrade process for the browser extension.
+ * Browser adapter for navigating to password history.
  */
 export class BrowserViewPasswordHistoryService implements ViewPasswordHistoryService {
   private router = inject(Router);

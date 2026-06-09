@@ -23,9 +23,6 @@ import {
 
 import { AccountComponent } from "../auth/popup/account-switching/account.component";
 import { CurrentAccountComponent } from "../auth/popup/account-switching/current-account.component";
-import { AccountSecurityComponent } from "../auth/popup/settings/account-security.component";
-import { AutofillComponent } from "../autofill/popup/settings/autofill.component";
-import { NotificationsSettingsComponent } from "../autofill/popup/settings/notifications.component";
 import { PopOutComponent } from "../platform/popup/components/pop-out.component";
 import { PopupFocusWrapDirective } from "../platform/popup/components/popup-focus-wrap.directive";
 import { PopupFooterComponent } from "../platform/popup/layout/popup-footer.component";
@@ -46,8 +43,6 @@ import "../platform/popup/locales";
   imports: [
     A11yModule,
     AppRoutingModule,
-    AutofillComponent,
-    AccountSecurityComponent,
     ToastModule.forRoot({
       maxOpened: 2,
       autoDismiss: true,
@@ -68,7 +63,6 @@ import "../platform/popup/locales";
     AvatarModule,
     AccountComponent,
     ButtonModule,
-    NotificationsSettingsComponent,
     PopOutComponent,
     PopupFocusWrapDirective,
     PopupPageComponent,

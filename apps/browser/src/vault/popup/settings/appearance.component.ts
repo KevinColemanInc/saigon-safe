@@ -4,14 +4,11 @@ import { CommonModule } from "@angular/common";
 import { Component, DestroyRef, inject, OnInit } from "@angular/core";
 import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
 import { FormBuilder, ReactiveFormsModule } from "@angular/forms";
-import { firstValueFrom, switchMap } from "rxjs";
+import { firstValueFrom } from "rxjs";
 
 import { JslibModule } from "@bitwarden/angular/jslib.module";
-import { AccountService } from "@bitwarden/common/auth/abstractions/account.service";
-import { getUserId } from "@bitwarden/common/auth/services/account.service";
 import { BadgeSettingsServiceAbstraction } from "@bitwarden/common/autofill/services/badge-settings.service";
 import { DomainSettingsService } from "@bitwarden/common/autofill/services/domain-settings.service";
-import { BillingAccountProfileStateService } from "@bitwarden/common/billing/abstractions";
 import { FeatureFlag } from "@bitwarden/common/enums/feature-flag.enum";
 import { AnimationControlService } from "@bitwarden/common/platform/abstractions/animation-control.service";
 import { ConfigService } from "@bitwarden/common/platform/abstractions/config/config.service";
@@ -69,20 +66,11 @@ export class AppearanceComponent implements OnInit {
   private popupSizeService = inject(PopupSizeService);
   private i18nService = inject(I18nService);
   private configService = inject(ConfigService);
-  private accountService = inject(AccountService);
-  private billingAccountProfileService = inject(BillingAccountProfileStateService);
 
   /** Signal for the feature flag that controls simplified item action behavior */
   protected readonly simplifiedItemActionEnabled = toSignal(
     this.configService.getFeatureFlag$(FeatureFlag.PM31039ItemActionInExtension),
     { initialValue: false },
-  );
-
-  protected readonly isPremiumUser = toSignal(
-    this.accountService.activeAccount$.pipe(
-      getUserId,
-      switchMap((userId) => this.billingAccountProfileService.hasPremiumFromAnySource$(userId)),
-    ),
   );
 
   appearanceForm = this.formBuilder.group({

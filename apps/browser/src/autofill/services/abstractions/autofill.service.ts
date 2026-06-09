@@ -81,6 +81,8 @@ export abstract class AutofillService {
   /** Non-null asserted. */
   collectPageDetailsFromTab$!: (tab: chrome.tabs.Tab) => Observable<PageDetail[]>;
   /** Non-null asserted. */
+  initAutofillScriptInfrastructure!: () => void;
+  /** Non-null asserted. */
   loadAutofillScriptsOnInstall!: () => Promise<void>;
   /** Non-null asserted. */
   reloadAutofillScripts!: () => Promise<void>;
