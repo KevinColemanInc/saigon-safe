@@ -4,7 +4,7 @@
   "__chrome__minimum_chrome_version": "116.0",
   "name": "__MSG_extName__",
   "short_name": "Saigon Safe",
-  "version": "2026.6.4",
+  "version": "2026.6.5",
   "description": "__MSG_extDesc__",
   "default_locale": "en",
   "author": "Saigon Safe Inc.",
