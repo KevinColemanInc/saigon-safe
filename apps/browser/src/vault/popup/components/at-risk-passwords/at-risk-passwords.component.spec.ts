@@ -223,12 +223,10 @@ describe("AtRiskPasswordsComponent", () => {
   describe("viewCipher", () => {
     it("passes the sender tab id when navigating to review an at-risk password", async () => {
       const cipher = { ...mockCiphers$.value[0], type: CipherType.Login } as CipherView;
-      jest
-        .spyOn(BrowserApi, "getTabFromCurrentWindow")
-        .mockResolvedValue({
-          id: 42,
-          url: "https://example.com",
-        } as chrome.tabs.Tab);
+      jest.spyOn(BrowserApi, "getTabFromCurrentWindow").mockResolvedValue({
+        id: 42,
+        url: "https://example.com",
+      } as chrome.tabs.Tab);
 
       await component.viewCipher(cipher);
 
@@ -239,12 +237,10 @@ describe("AtRiskPasswordsComponent", () => {
 
     it("omits the sender tab id for extension tabs", async () => {
       const cipher = { ...mockCiphers$.value[0], type: CipherType.Login } as CipherView;
-      jest
-        .spyOn(BrowserApi, "getTabFromCurrentWindow")
-        .mockResolvedValue({
-          id: 42,
-          url: BrowserApi.getRuntimeURL("popup/index.html#/at-risk-passwords"),
-        } as chrome.tabs.Tab);
+      jest.spyOn(BrowserApi, "getTabFromCurrentWindow").mockResolvedValue({
+        id: 42,
+        url: BrowserApi.getRuntimeURL("popup/index.html#/at-risk-passwords"),
+      } as chrome.tabs.Tab);
 
       await component.viewCipher(cipher);
 

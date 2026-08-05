@@ -347,7 +347,10 @@ export class MainContextMenuHandler {
         await createChildItem(COPY_USERNAME_ID);
       }
 
-      if (!cipher || !Utils.isNullOrEmpty(cipher.login?.totp)) {
+      if (
+        (!cipher && optionId !== CREATE_LOGIN_ID) ||
+        (cipher?.type === CipherType.Login && !Utils.isNullOrEmpty(cipher.login?.totp))
+      ) {
         await createChildItem(COPY_VERIFICATION_CODE_ID);
       }
 

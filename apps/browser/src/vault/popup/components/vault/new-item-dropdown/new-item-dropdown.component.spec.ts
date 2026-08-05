@@ -44,7 +44,7 @@ describe("NewItemDropdownComponent", () => {
   const featureFlagSubject = new BehaviorSubject<boolean>(false);
   let navigate: jest.SpyInstance;
 
-  beforeAll(() => {
+  beforeEach(() => {
     jest.spyOn(BrowserApi, "getTabFromCurrentWindow").mockResolvedValue(mockTab as chrome.tabs.Tab);
     jest.spyOn(BrowserPopupUtils, "inPopout").mockReturnValue(false);
     jest.spyOn(Utils, "getHostname").mockReturnValue("example.com");

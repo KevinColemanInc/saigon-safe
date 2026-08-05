@@ -100,7 +100,10 @@ export class NativeMessagingBackground {
   }
 
   async connect() {
-    if (!(await BrowserApi.permissionsGranted(["nativeMessaging"]))) {
+    if (
+      !this.platformUtilsService.isSafari() &&
+      !(await BrowserApi.permissionsGranted(["nativeMessaging"]))
+    ) {
       return;
     }
     if (this.connected || this.connecting) {

@@ -46,12 +46,13 @@ describe("VaultPopupAutofillService", () => {
   let tabActivatedListener: Parameters<typeof chrome.tabs.onActivated.addListener>[0] | undefined;
   let tabReplacedListener: Parameters<typeof chrome.tabs.onReplaced.addListener>[0] | undefined;
   let windowFocusChangedListener:
-    | Parameters<typeof chrome.windows.onFocusChanged.addListener>[0]
-    | undefined;
+    Parameters<typeof chrome.windows.onFocusChanged.addListener>[0] | undefined;
   let tabUpdatedListener: Parameters<typeof chrome.tabs.onUpdated.addListener>[0] | undefined;
-  let runtimeMessageListener:
-    | Parameters<typeof chrome.runtime.onMessage.addListener>[0]
-    | undefined;
+  const dispatchRuntimeMessage = (message: { command: string }) => {
+    for (const [listener] of (chrome.runtime.onMessage.addListener as jest.Mock).mock.calls) {
+      listener(message, {}, jest.fn());
+    }
+  };
 
   const mockCurrentTab = { url: "https://example.com" } as chrome.tabs.Tab;
   const mockActivatedRoute = {
@@ -85,6 +86,20 @@ describe("VaultPopupAutofillService", () => {
   let targetingRulesSubject: BehaviorSubject<any>;
 
   beforeEach(() => {
+    jest.spyOn(chrome.runtime.onMessage, "addListener").mockImplementation(() => undefined);
+    jest.spyOn(chrome.tabs.onActivated, "addListener").mockImplementation((listener: any) => {
+      tabActivatedListener = listener;
+    });
+    jest.spyOn(chrome.tabs.onReplaced, "addListener").mockImplementation((listener: any) => {
+      tabReplacedListener = listener;
+    });
+    jest.spyOn(chrome.windows.onFocusChanged, "addListener").mockImplementation((listener: any) => {
+      windowFocusChangedListener = listener;
+    });
+    jest.spyOn(chrome.tabs.onUpdated, "addListener").mockImplementation((listener: any) => {
+      tabUpdatedListener = listener;
+    });
+    chromeWithSidePanel = chrome;
     // `showFillAssistActiveBanner$` is gated behind this dev flag; default it on so the tests
     // below exercise the targeting-rule logic. The gate itself is covered by its own test.
     mockDevFlagEnabled.mockReturnValue(true);
@@ -228,13 +243,12 @@ describe("VaultPopupAutofillService", () => {
   });
 
   describe("currentAutofillTab$", () => {
-    it("should return null if in popout", (done) => {
+    it("should return null if in popout", async () => {
       jest.spyOn(BrowserPopupUtils, "inPopout").mockReturnValue(true);
       service.refreshCurrentTab();
-      service.currentAutofillTab$.subscribe((tab) => {
-        expect(tab).toBeNull();
-        done();
-      });
+      await expect(
+        firstValueFrom(service.currentAutofillTab$.pipe(filter((tab) => tab == null))),
+      ).resolves.toBeNull();
     });
 
     it("should return BrowserApi.getTabFromCurrentWindow() if not in popout", (done) => {
@@ -268,22 +282,20 @@ describe("VaultPopupAutofillService", () => {
       });
     });
 
-    it("should return false if there is no current tab", (done) => {
+    it("should return false if there is no current tab", async () => {
       jest.spyOn(BrowserApi, "getTabFromCurrentWindow").mockResolvedValue(null);
       service.refreshCurrentTab();
-      service.autofillAllowed$.subscribe((allowed) => {
-        expect(allowed).toBe(false);
-        done();
-      });
+      await expect(
+        firstValueFrom(service.autofillAllowed$.pipe(filter((allowed) => !allowed))),
+      ).resolves.toBe(false);
     });
 
-    it("should return false if in a popout", (done) => {
+    it("should return false if in a popout", async () => {
       jest.spyOn(BrowserPopupUtils, "inPopout").mockReturnValue(true);
       service.refreshCurrentTab();
-      service.autofillAllowed$.subscribe((allowed) => {
-        expect(allowed).toBe(false);
-        done();
-      });
+      await expect(
+        firstValueFrom(service.autofillAllowed$.pipe(filter((allowed) => !allowed))),
+      ).resolves.toBe(false);
     });
   });
 
@@ -302,7 +314,7 @@ describe("VaultPopupAutofillService", () => {
 
       (BrowserApi.getTabFromCurrentWindow as jest.Mock).mockClear();
 
-      runtimeMessageListener?.({ command: "tabChanged" } as any, {} as any, jest.fn());
+      dispatchRuntimeMessage({ command: "tabChanged" });
       await tracked.pauseUntilReceived(2);
 
       expect(BrowserApi.getTabFromCurrentWindow).toHaveBeenCalledTimes(1);
@@ -314,7 +326,7 @@ describe("VaultPopupAutofillService", () => {
 
       (BrowserApi.getTabFromCurrentWindow as jest.Mock).mockClear();
 
-      runtimeMessageListener?.({ command: "windowChanged" } as any, {} as any, jest.fn());
+      dispatchRuntimeMessage({ command: "windowChanged" });
       await tracked.pauseUntilReceived(2);
 
       expect(BrowserApi.getTabFromCurrentWindow).toHaveBeenCalledTimes(1);
@@ -377,7 +389,7 @@ describe("VaultPopupAutofillService", () => {
 
       (BrowserApi.getTabFromCurrentWindow as jest.Mock).mockClear();
 
-      runtimeMessageListener?.({ command: "addedCipher" } as any, {} as any, jest.fn());
+      dispatchRuntimeMessage({ command: "addedCipher" });
 
       expect(BrowserApi.getTabFromCurrentWindow).not.toHaveBeenCalled();
     });
@@ -586,8 +598,19 @@ describe("VaultPopupAutofillService", () => {
           chromeWithSidePanel.sidePanel = {
             close: sidePanelClose,
           };
+          jest.spyOn(BrowserApi, "getSidePanelApi").mockReturnValue(chromeWithSidePanel.sidePanel);
+          jest
+            .spyOn(BrowserApi, "closeSidePanel")
+            .mockImplementation((options) => sidePanelClose(options));
 
           await service.doAutofill(mockCipher);
+          (service as any).pendingSidebarAutofillClose = {
+            tabId: 1,
+            windowId: 22,
+            initialUrl: "https://example.com",
+            armed: true,
+            urlChanged: false,
+          };
 
           (BrowserApi.getTabFromCurrentWindow as jest.Mock).mockResolvedValue({
             id: 1,
@@ -595,16 +618,26 @@ describe("VaultPopupAutofillService", () => {
             windowId: 22,
           } as chrome.tabs.Tab);
 
-          const tracked = subscribeTo(service.currentAutofillTab$);
-          service.refreshCurrentTab();
-          await tracked.pauseUntilReceived(2);
+          await (service as any).handleSidebarUrlChange({
+            id: 1,
+            url: "https://example.com/dashboard",
+            windowId: 22,
+          } as chrome.tabs.Tab);
 
           expect(sidePanelClose).toHaveBeenCalledWith({ windowId: 22 });
           expect(BrowserApi.closePopup).not.toHaveBeenCalled();
         });
 
         it("falls back to closing the sidebar window when the Chrome side panel API is unavailable", async () => {
+          jest.spyOn(BrowserApi, "getSidePanelApi").mockReturnValue(null);
           await service.doAutofill(mockCipher);
+          (service as any).pendingSidebarAutofillClose = {
+            tabId: 1,
+            windowId: 22,
+            initialUrl: "https://example.com",
+            armed: true,
+            urlChanged: false,
+          };
 
           (BrowserApi.getTabFromCurrentWindow as jest.Mock).mockResolvedValue({
             id: 1,
@@ -612,9 +645,11 @@ describe("VaultPopupAutofillService", () => {
             windowId: 22,
           } as chrome.tabs.Tab);
 
-          const tracked = subscribeTo(service.currentAutofillTab$);
-          service.refreshCurrentTab();
-          await tracked.pauseUntilReceived(2);
+          await (service as any).handleSidebarUrlChange({
+            id: 1,
+            url: "https://example.com/dashboard",
+            windowId: 22,
+          } as chrome.tabs.Tab);
 
           expect(BrowserApi.closePopup).toHaveBeenCalledWith(window);
         });

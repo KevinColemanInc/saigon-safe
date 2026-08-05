@@ -68,7 +68,7 @@ function loadAutofiller() {
 
   function patchHistoryMethod<K extends "pushState" | "replaceState">(methodName: K) {
     const originalMethod = window.history[methodName];
-    const patchedMethod: typeof originalMethod = function (...args) {
+    const patchedMethod: typeof originalMethod = function (this: History, ...args) {
       const result = originalMethod.apply(this, args);
       doFillIfNeeded();
       return result;

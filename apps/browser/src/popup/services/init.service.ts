@@ -10,10 +10,10 @@ import { StateService } from "@bitwarden/common/platform/abstractions/state.serv
 import { MigrationRunner } from "@bitwarden/common/platform/services/migration-runner";
 
 import BrowserPopupUtils from "../../platform/browser/browser-popup-utils";
-import { BrowserEnvironmentService } from "../../platform/services/browser-environment.service";
 import { PopupSizeService } from "../../platform/popup/layout/popup-size.service";
 import { PopupColorPaletteService } from "../../platform/popup/theming/popup-color-palette.service";
 import { PopupViewCacheService } from "../../platform/popup/view-cache/popup-view-cache.service";
+import { BrowserEnvironmentService } from "../../platform/services/browser-environment.service";
 
 @Injectable()
 export class InitService {

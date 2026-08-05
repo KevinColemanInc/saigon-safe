@@ -302,9 +302,6 @@ export class AppComponent implements OnInit, OnDestroy {
           case "openTroubleshootingDialog":
             TroubleshootingDialogComponent.open(this.dialogService);
             break;
-          case "openTroubleshootingDialog":
-            TroubleshootingDialogComponent.open(this.dialogService);
-            break;
           case "openPremium":
             await this.premiumUpgradePromptService.promptForPremium();
             break;

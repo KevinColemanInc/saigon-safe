@@ -24,11 +24,11 @@ import BrowserPopupUtils from "../../../platform/browser/browser-popup-utils";
 // FIXME (PM-22628): Popup imports are forbidden in background
 // eslint-disable-next-line no-restricted-imports
 import { BrowserRouterService } from "../../../platform/popup/services/browser-router.service";
-import { SHARED_UNLOCK_EXTERNAL } from "../../shared-unlock-messages";
 import {
   browserUsesTouchIdLabel,
   getBrowserBiometricUnlockTextKey,
 } from "../../biometrics/browser-biometric-text";
+import { SHARED_UNLOCK_EXTERNAL } from "../../shared-unlock-messages";
 
 export class ExtensionLockComponentService implements LockComponentService {
   constructor(
@@ -48,7 +48,7 @@ export class ExtensionLockComponentService implements LockComponentService {
   }
 
   async popOutBrowserExtension(): Promise<void> {
-    if (!BrowserPopupUtils.inPopout(global.window) && !BrowserPopupUtils.inSidebar(global.window)) {
+    if (!BrowserPopupUtils.inPopout(global.window)) {
       await BrowserPopupUtils.openCurrentPagePopout(global.window);
     }
   }
@@ -86,6 +86,8 @@ export class ExtensionLockComponentService implements LockComponentService {
         this.sharedUnlockSettingsService.unlockSharingDisabled$(userId),
         // Check biometricUnlockEnabled$ first to avoid background native messaging & IPC calls when biometrics is disabled.
         this.biometricStateService.biometricUnlockEnabled$(userId),
+        this.biometricStateService.allowBiometricUnlockOnRestart$(userId),
+        this.biometricStateService.biometricUnlockSessionReady$(userId),
       ]).pipe(
         switchMap(
           async ([
@@ -93,11 +95,16 @@ export class ExtensionLockComponentService implements LockComponentService {
             allowSharingWithDesktop,
             unlockSharingDisabled,
             biometricUnlockEnabled,
+            allowBiometricUnlockOnRestart,
+            biometricUnlockSessionReady,
           ]) =>
-            biometricUnlockEnabled ||
-            (sharedUnlockFeatureFlag && allowSharingWithDesktop && !unlockSharingDisabled)
-              ? await this.biometricsService.getBiometricsStatusForUser(userId)
-              : BiometricsStatus.NotEnabledLocally,
+            biometricUnlockEnabled
+              ? allowBiometricUnlockOnRestart || biometricUnlockSessionReady
+                ? await this.biometricsService.getBiometricsStatusForUser(userId)
+                : BiometricsStatus.UnlockNeeded
+              : sharedUnlockFeatureFlag && allowSharingWithDesktop && !unlockSharingDisabled
+                ? await this.biometricsService.getBiometricsStatusForUser(userId)
+                : BiometricsStatus.NotEnabledLocally,
         ),
       ),
       this.userDecryptionOptionsService.userDecryptionOptionsById$(userId),

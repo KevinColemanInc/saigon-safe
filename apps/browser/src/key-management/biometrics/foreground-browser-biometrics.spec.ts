@@ -6,6 +6,7 @@ import { ForegroundBrowserBiometricsService } from "./foreground-browser-biometr
 
 jest.mock("../../platform/browser/browser-api", () => ({
   BrowserApi: {
+    permissionsGranted: jest.fn().mockResolvedValue(true),
     sendMessageWithResponse: jest.fn(),
   },
 }));
@@ -13,6 +14,7 @@ jest.mock("../../platform/browser/browser-api", () => ({
 describe("foreground browser biometrics service tests", function () {
   beforeEach(() => {
     jest.resetAllMocks();
+    (BrowserApi.permissionsGranted as jest.Mock).mockResolvedValue(true);
   });
 
   describe("canEnableBiometricUnlock", () => {

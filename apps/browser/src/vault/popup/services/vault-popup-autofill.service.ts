@@ -300,6 +300,12 @@ export class VaultPopupAutofillService {
         map(([message]) => message?.command),
         filter((command) => command === "tabChanged" || command === "windowChanged"),
       ),
+      fromChromeEvent(chrome.tabs.onActivated),
+      fromChromeEvent(chrome.windows.onFocusChanged),
+      fromChromeEvent(chrome.tabs.onReplaced),
+      fromChromeEvent<Parameters<Parameters<typeof chrome.tabs.onUpdated.addListener>[0]>>(
+        chrome.tabs.onUpdated,
+      ).pipe(filter(([, changeInfo, tab]) => tab.active && changeInfo.url != null)),
       fromEvent(window, "focus"),
       fromEvent(document, "visibilitychange").pipe(
         filter(() => document.visibilityState === "visible"),

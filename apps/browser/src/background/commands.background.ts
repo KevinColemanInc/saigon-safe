@@ -65,14 +65,10 @@ export default class CommandsBackground {
 
       if (msg.command === "unlockCompleted" && msg.data?.target === "commands.background") {
         const commandToRetry = msg.data.commandToRetry;
-        this.processCommand(
-          commandToRetry.message.command,
-          commandToRetry.sender,
-          {
-            closeActivityBarAfterAutofill:
-              commandToRetry.message.closeActivityBarAfterAutofill === true,
-          },
-        ).catch((error) => this.main.logService.error(error));
+        this.processCommand(commandToRetry.message.command, commandToRetry.sender, {
+          closeActivityBarAfterAutofill:
+            commandToRetry.message.closeActivityBarAfterAutofill === true,
+        }).catch((error) => this.main.logService.error(error));
       }
     });
 
@@ -164,7 +160,9 @@ export default class CommandsBackground {
       const pendingNotification = this.buildLockedVaultPendingNotification(
         tab,
         commandSender,
-        options.extensionViewOpenAttempt?.attempted === true || this.isFirefox,
+        options.extensionViewOpenAttempt?.attempted === true ||
+          this.isFirefox ||
+          this.hasChromeSidePanel(),
       );
 
       if (options.extensionViewOpenAttempt != null) {
@@ -253,7 +251,7 @@ export default class CommandsBackground {
     return (
       command === ExtensionCommand.AutofillLogin &&
       activeAuthStatus === AuthenticationStatus.Locked &&
-      this.hasChromeSidePanel()
+      (this.isFirefox || this.hasChromeSidePanel())
     );
   }
 
@@ -331,13 +329,12 @@ export default class CommandsBackground {
     );
 
     try {
-      void BrowserApi.openSidePanel(openOptions)
-        .catch((error) =>
-          this.main.logService.error(
-            "[CommandsBackground] Chrome failed to open side panel for autofill shortcut.",
-            error,
-          ),
-        );
+      void BrowserApi.openSidePanel(openOptions).catch((error) =>
+        this.main.logService.error(
+          "[CommandsBackground] Chrome failed to open side panel for autofill shortcut.",
+          error,
+        ),
+      );
       return true;
     } catch (error) {
       this.main.logService.error(

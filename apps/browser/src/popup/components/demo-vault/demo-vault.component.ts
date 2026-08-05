@@ -1,5 +1,5 @@
 import { CommonModule } from "@angular/common";
-import { Component, computed, signal } from "@angular/core";
+import { ChangeDetectionStrategy, Component, computed, signal } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 
 import { Utils } from "@bitwarden/common/platform/misc/utils";
@@ -21,6 +21,7 @@ import { buildDemoPopupCiphers } from "../../../vault/popup/services/demo-popup-
     VaultListItemsContainerComponent,
   ],
   templateUrl: "demo-vault.component.html",
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DemoVaultComponent {
   protected readonly searchText = signal("");

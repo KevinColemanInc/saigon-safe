@@ -4,7 +4,6 @@ import { combineLatest, defer, filter, map, Observable } from "rxjs";
 import { UserDecryptionOptionsServiceAbstraction } from "@bitwarden/auth/common";
 import { SharedUnlockFollowerService } from "@bitwarden/common/key-management/shared-unlock";
 import { UserId } from "@bitwarden/common/types/guid";
-import { BitwardenIcon } from "@bitwarden/components";
 import { BiometricsStatus } from "@bitwarden/key-management";
 import {
   LockComponentService,
@@ -45,6 +44,10 @@ export class WebLockComponentService implements LockComponentService {
     throw new Error(
       "Biometric unlock is not supported in the web app. See getAvailableUnlockOptions$",
     );
+  }
+
+  getBiometricsUnlockBtnIcon() {
+    return undefined;
   }
 
   getExternalUnlock$(userId: UserId): Observable<void> {

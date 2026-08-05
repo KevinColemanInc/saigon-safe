@@ -72,8 +72,8 @@ import { CipherView } from "../models/view/cipher.view";
 import { PasswordHistoryView } from "../models/view/password-history.view";
 import { AddEditCipherInfo } from "../types/add-edit-cipher-info";
 import { CipherViewLike, CipherViewLikeUtils } from "../utils/cipher-view-like-utils";
-import { hasSearchPin } from "../utils/search-pin-utils";
 import { hydrateCiphersWithLocalData } from "../utils/hydrate-ciphers-with-local-data";
+import { hasSearchPin } from "../utils/search-pin-utils";
 
 import {
   ADD_EDIT_CIPHER_INFO_KEY,
@@ -520,7 +520,9 @@ export class CipherService implements CipherServiceAbstraction {
         return false;
       }
 
-      if (hasSearchPin(CipherViewLikeUtils.getNotes(cipher))) {
+      // getNotes() intentionally strips the search-pin marker for display. Autofill must inspect the
+      // persisted notes value so pinned entries remain hidden from ordinary URL suggestions.
+      if (hasSearchPin((cipher as { notes?: string | null }).notes)) {
         return false;
       }
 

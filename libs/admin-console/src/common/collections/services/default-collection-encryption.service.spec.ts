@@ -11,7 +11,6 @@ import { SdkService } from "@bitwarden/common/platform/abstractions/sdk/sdk.serv
 import { CollectionId, OrganizationId, UserId } from "@bitwarden/common/types/guid";
 import {
   Collection as SdkCollection,
-  CollectionType as SdkCollectionType,
   CollectionView as SdkCollectionView,
 } from "@bitwarden/sdk-internal";
 

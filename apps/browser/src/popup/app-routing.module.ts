@@ -54,19 +54,8 @@ import {
 import { AuthExtensionRoute } from "../auth/popup/constants/auth-extension-route.constant";
 import { fido2AuthGuard } from "../auth/popup/guards/fido2-auth.guard";
 import { platformPopoutGuard } from "../auth/popup/guards/platform-popout.guard";
-import { AccountSecurityComponent } from "../auth/popup/settings/account-security.component";
-import { ChangePasswordPageComponent } from "../auth/popup/settings/change-password-page.component";
-import { ExtensionDeviceManagementComponent } from "../auth/popup/settings/extension-device-management.component";
-import { AutofillTriageComponent } from "../autofill/popup/autofill-triage/autofill-triage.component";
 import { DefaultPasswordManagerPromptComponent } from "../autofill/popup/default-password-manager/default-password-manager-prompt.component";
 import { DefaultPasswordManagerPromptGuard } from "../autofill/popup/default-password-manager/default-password-manager-prompt.guard";
-import { Fido2Component } from "../autofill/popup/fido2/fido2.component";
-import { AutofillComponent } from "../autofill/popup/settings/autofill.component";
-import { BlockedDomainsComponent } from "../autofill/popup/settings/blocked-domains.component";
-import { ExcludedDomainsComponent } from "../autofill/popup/settings/excluded-domains.component";
-import { NotificationsSettingsComponent } from "../autofill/popup/settings/notifications.component";
-import { PhishingWarningComponent } from "../dirt/phishing-detection/popup/phishing-warning.component";
-import { ProtectedByComponent } from "../dirt/phishing-detection/popup/protected-by-component";
 import BrowserPopupUtils from "../platform/browser/browser-popup-utils";
 import { popupRouterCacheGuard } from "../platform/popup/view-cache/popup-router-cache.service";
 import { RouteCacheOptions } from "../platform/services/popup-view-cache-background.service";
@@ -160,9 +149,7 @@ const loadNotificationsSettingsComponent = () =>
     (m) => m.NotificationsSettingsComponent,
   );
 const loadVaultSettingsComponent = () =>
-  import("../vault/popup/settings/vault-settings.component").then(
-    (m) => m.VaultSettingsComponent,
-  );
+  import("../vault/popup/settings/vault-settings.component").then((m) => m.VaultSettingsComponent);
 const loadFoldersComponent = () =>
   import("../vault/popup/settings/folders.component").then((m) => m.FoldersComponent);
 const loadBlockedDomainsComponent = () =>
@@ -176,9 +163,7 @@ const loadExcludedDomainsComponent = () =>
 const loadAppearanceComponent = () =>
   import("../vault/popup/settings/appearance.component").then((m) => m.AppearanceComponent);
 const loadAdminSettingsComponent = () =>
-  import("../vault/popup/settings/admin-settings.component").then(
-    (m) => m.AdminSettingsComponent,
-  );
+  import("../vault/popup/settings/admin-settings.component").then((m) => m.AdminSettingsComponent);
 const loadSendAddEditComponent = () =>
   import("../tools/popup/send-v2/add-edit/send-add-edit.component").then(
     (m) => m.SendAddEditComponent,

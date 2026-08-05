@@ -339,7 +339,7 @@ describe("VaultListItemsContainerComponent", () => {
       const autofillSpy = jest.spyOn(component, "doAutofill");
       const viewSpy = jest.spyOn(component, "onViewCipher");
 
-      component.onCipherSelect(mockCipher);
+      void component.onCipherSelect(mockCipher);
 
       expect(autofillSpy).not.toHaveBeenCalled();
       expect(viewSpy).not.toHaveBeenCalled();

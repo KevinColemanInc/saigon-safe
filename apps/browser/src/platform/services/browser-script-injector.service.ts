@@ -166,8 +166,8 @@ export class BrowserScriptInjectorService extends ScriptInjectorService {
     try {
       const parsedUrl = new URL(normalizedUrl);
       return (
-        BrowserScriptInjectorService.protectedPageHosts.has(parsedUrl.hostname) &&
-        parsedUrl.pathname.startsWith("/webstore")
+        parsedUrl.hostname === "chromewebstore.google.com" ||
+        (parsedUrl.hostname === "chrome.google.com" && parsedUrl.pathname.startsWith("/webstore"))
       );
     } catch {
       return false;

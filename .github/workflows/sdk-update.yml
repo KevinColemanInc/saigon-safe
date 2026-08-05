@@ -115,8 +115,6 @@ jobs:
         id: get-current-sdk
         run: |
           CURRENT_SDK_VERSION=$(git show origin/$_BASE_BRANCH:package.json | jq -r '.dependencies."@bitwarden/sdk-internal" // empty')
-          CURRENT_COMMERCIAL_VERSION=$(git show origin/$_BASE_BRANCH:package.json | jq -r '.dependencies."@bitwarden/commercial-sdk-internal" // empty')
-
           if [ -z "$CURRENT_SDK_VERSION" ]; then
             echo "::warning::Could not find current @bitwarden/sdk-internal version"
             CURRENT_SDK_VERSION="unknown"
@@ -136,12 +134,7 @@ jobs:
             exit 1
           fi
 
-          if ! npm view @bitwarden/commercial-sdk-internal@$_SDK_VERSION version 2>/dev/null; then
-            echo "::error::Commercial SDK version $_SDK_VERSION not found in npm registry"
-            exit 1
-          fi
-
-          echo "✅ SDK versions exist in npm registry"
+          echo "✅ SDK version exists in npm registry"
 
           if [ "$_SDK_VERSION" = "$CURRENT_VERSION" ]; then
             echo "::error::Provided SDK version is the same as current version ($CURRENT_VERSION)"
@@ -237,7 +230,6 @@ jobs:
         run: |
           echo "📦 Installing SDK version: $_SDK_VERSION"
           npm install --save-exact @bitwarden/sdk-internal@$_SDK_VERSION
-          npm install --save-exact @bitwarden/commercial-sdk-internal@$_SDK_VERSION
           echo "✅ SDK packages updated in package.json"
 
       - name: Generate changelog
@@ -314,7 +306,6 @@ jobs:
             echo ""
             echo "### Changes"
             echo "- \`@bitwarden/sdk-internal\`: \`$OLD_SDK_VERSION\` → \`$_SDK_VERSION\`"
-            echo "- \`@bitwarden/commercial-sdk-internal\`: \`$OLD_COMMERCIAL_VERSION\` → \`$_SDK_VERSION\`"
             if [ -n "$CHANGELOG" ]; then
               echo ""
               echo "### What's Changed in SDK"

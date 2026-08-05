@@ -1,6 +1,4 @@
 # PAM (OSS seams)
 
-This directory holds the OSS-side integration seams for the commercial Privileged Access
-Management (PAM) feature — currently just the organization admin-console nav slot
-(`org-nav-slot/`). The feature itself, including its domain contracts, lives in
-`bitwarden_license/bit-web/src/app/pam/`.
+This directory contains only the open source organization admin-console navigation slot
+(`org-nav-slot/`). No Privileged Access Management implementation is included in this repository.

@@ -1,8 +1,8 @@
 import { AbstractStorageService } from "@bitwarden/common/platform/abstractions/storage.service";
 import { StorageOptions } from "@bitwarden/common/platform/models/domain/storage-options";
 
-import { getOffscreenReason } from "../browser/browser-extension-api-helpers";
 import { BrowserApi } from "../browser/browser-api";
+import { getOffscreenReason } from "../browser/browser-extension-api-helpers";
 import { OffscreenDocumentService } from "../offscreen-document/abstractions/offscreen-document";
 
 export class OffscreenStorageService implements AbstractStorageService {

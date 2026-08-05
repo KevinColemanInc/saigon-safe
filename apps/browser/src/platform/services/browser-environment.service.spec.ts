@@ -1,14 +1,14 @@
-import { firstValueFrom } from "rxjs";
 import { mock } from "jest-mock-extended";
+import { firstValueFrom } from "rxjs";
 
+import { Region } from "@bitwarden/common/platform/abstractions/environment.service";
+import { LogService } from "@bitwarden/common/platform/abstractions/log.service";
 import {
   EnvironmentUrls,
   GLOBAL_ENVIRONMENT_KEY,
 } from "@bitwarden/common/platform/services/default-environment.service";
 import { FakeStateProvider, mockAccountServiceWith } from "@bitwarden/common/spec";
 import { UserId } from "@bitwarden/common/types/guid";
-import { Region } from "@bitwarden/common/platform/abstractions/environment.service";
-import { LogService } from "@bitwarden/common/platform/abstractions/log.service";
 
 import { BrowserEnvironmentService } from "./browser-environment.service";
 

@@ -4,8 +4,9 @@ import { RouterTestingModule } from "@angular/router/testing";
 
 import { VaultActive, VaultInactive } from "@bitwarden/assets/svg";
 import { I18nService } from "@bitwarden/common/platform/abstractions/i18n.service";
+import { BottomNavigationButton } from "@bitwarden/components";
 
-import { NavButton, PopupTabNavigationComponent } from "./popup-tab-navigation.component";
+import { PopupTabNavigationComponent } from "./popup-tab-navigation.component";
 
 @Component({
   template: `
@@ -17,7 +18,7 @@ import { NavButton, PopupTabNavigationComponent } from "./popup-tab-navigation.c
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class TestHostComponent {
-  protected navButtons: NavButton[] = [
+  protected navButtons: BottomNavigationButton[] = [
     {
       label: "vault",
       page: "/tabs/vault",

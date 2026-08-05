@@ -73,7 +73,10 @@ export class BrowserActionsService implements ActionsService {
         await this.openChromeSidePanel(tab);
         return;
       case DeviceType.FirefoxExtension:
-        if (this.activeAccountStatus != null && this.activeAccountStatus < AuthenticationStatus.Unlocked) {
+        if (
+          this.activeAccountStatus != null &&
+          this.activeAccountStatus < AuthenticationStatus.Unlocked
+        ) {
           await this.openFirefoxUnlockPopout(tab);
           return;
         }

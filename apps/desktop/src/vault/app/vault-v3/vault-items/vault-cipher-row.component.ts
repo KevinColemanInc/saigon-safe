@@ -261,23 +261,6 @@ export class VaultCipherRowComponent<C extends CipherViewLike> {
           { field: "publicKey", title: "copyPublicKey" },
           { field: "keyFingerprint", title: "copyFingerprint" },
         ];
-      case CipherType.Passport:
-        return [
-          { field: "givenName", title: "copyFirstName" },
-          { field: "surname", title: "copyLastName" },
-          { field: "passportNumber", title: "copyPassportNumber" },
-          {
-            field: "nationalIdentificationNumber",
-            title: "copyNationalIdentificationNumber",
-          },
-        ];
-      case CipherType.DriversLicense:
-        return [
-          { field: "firstName", title: "copyFirstName" },
-          { field: "middleName", title: "copyMiddleName" },
-          { field: "lastName", title: "copyLastName" },
-          { field: "licenseNumber", title: "copyLicenseNumber" },
-        ];
       default:
         return [];
     }

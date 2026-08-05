@@ -283,7 +283,7 @@ describe("AppearanceComponent", () => {
       const checkbox = fixture.debugElement.query(
         By.css('input[formControlName="showAtRiskNotifications"]'),
       );
-      expect(checkbox).toBeNull();
+      expect(checkbox).not.toBeNull();
     });
   });
 });

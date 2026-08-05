@@ -86,7 +86,7 @@ export class GeneratedLoginItemService {
     } catch {
       this.toastService.showToast({
         variant: "error",
-        title: null,
+        title: undefined,
         message: this.i18nService.t("unexpectedError"),
       });
       return false;
@@ -143,7 +143,7 @@ export class GeneratedLoginItemService {
   private showMissingUsernameToast() {
     this.toastService.showToast({
       variant: "error",
-      title: null,
+      title: undefined,
       message: this.i18nService.t(GeneratedLoginItemService.missingUsernameToastMessageKey),
     });
   }
@@ -151,7 +151,7 @@ export class GeneratedLoginItemService {
   private showInvalidPageToast() {
     this.toastService.showToast({
       variant: "error",
-      title: null,
+      title: undefined,
       message: this.i18nService.t(GeneratedLoginItemService.invalidPageToastMessageKey),
     });
   }

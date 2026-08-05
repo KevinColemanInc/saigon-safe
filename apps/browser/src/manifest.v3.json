@@ -19,40 +19,24 @@
   "content_scripts": [
     {
       "all_frames": false,
-      "js": [
-        "content/content-message-handler.js"
-      ],
-      "matches": [
-        "*://*/*"
-      ],
-      "exclude_matches": [
-        "*://*/*.xml*"
-      ],
+      "js": ["content/content-message-handler.js"],
+      "matches": ["*://*/*"],
+      "exclude_matches": ["*://*/*.xml*"],
       "run_at": "document_start"
     },
     {
       "all_frames": true,
-      "css": [
-        "content/autofill.css"
-      ],
-      "js": [
-        "content/trigger-autofill-script-injection.js"
-      ],
-      "matches": [
-        "*://*/*"
-      ],
-      "exclude_matches": [
-        "*://*/*.xml*"
-      ],
+      "css": ["content/autofill.css"],
+      "js": ["content/trigger-autofill-script-injection.js"],
+      "matches": ["*://*/*"],
+      "exclude_matches": ["*://*/*.xml*"],
       "run_at": "document_start"
     }
   ],
   "background": {
     "service_worker": "background.js",
     "__firefox__service_worker": null,
-    "__firefox__scripts": [
-      "background.js"
-    ]
+    "__firefox__scripts": ["background.js"]
   },
   "action": {
     "default_icon": {
@@ -142,19 +126,13 @@
   "optional_permissions": ["nativeMessaging", "privacy"],
   "__firefox__optional_permissions": ["nativeMessaging", "privacy"],
   "__safari__optional_permissions": null,
-  "host_permissions": [
-    "https://*/*",
-    "http://*/*"
-  ],
+  "host_permissions": ["https://*/*", "http://*/*"],
   "content_security_policy": {
     "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'",
     "__chrome__sandbox": "sandbox allow-scripts; script-src 'self'"
   },
   "sandbox": {
-    "pages": [
-      "overlay/menu-button.html",
-      "overlay/menu-list.html"
-    ]
+    "pages": ["overlay/menu-button.html", "overlay/menu-list.html"]
   },
   "__firefox__sandbox": null,
   "commands": {
@@ -209,10 +187,7 @@
         "overlay/menu.html",
         "popup/fonts/*"
       ],
-      "matches": [
-        "http://*/*",
-        "https://*/*"
-      ]
+      "matches": ["http://*/*", "https://*/*"]
     }
   ],
   "__chrome__web_accessible_resources": [
@@ -227,10 +202,7 @@
         "overlay/menu.html",
         "popup/fonts/*"
       ],
-      "matches": [
-        "http://*/*",
-        "https://*/*"
-      ],
+      "matches": ["http://*/*", "https://*/*"],
       "use_dynamic_url": true
     }
   ],
@@ -246,10 +218,7 @@
         "overlay/menu.html",
         "popup/fonts/*"
       ],
-      "matches": [
-        "http://*/*",
-        "https://*/*"
-      ],
+      "matches": ["http://*/*", "https://*/*"],
       "use_dynamic_url": true
     }
   ],
@@ -265,10 +234,7 @@
         "overlay/menu.html",
         "popup/fonts/*"
       ],
-      "matches": [
-        "http://*/*",
-        "https://*/*"
-      ],
+      "matches": ["http://*/*", "https://*/*"],
       "use_dynamic_url": true
     }
   ],
@@ -284,10 +250,7 @@
         "overlay/menu.html",
         "popup/fonts/*"
       ],
-      "matches": [
-        "http://*/*",
-        "https://*/*"
-      ]
+      "matches": ["http://*/*", "https://*/*"]
     }
   ],
   "__firefox__browser_specific_settings": {

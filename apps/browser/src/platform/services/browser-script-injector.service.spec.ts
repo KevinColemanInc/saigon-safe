@@ -69,6 +69,7 @@ describe("ScriptInjectorService", () => {
   const configService = mock<ConfigService>();
 
   beforeEach(() => {
+    jest.clearAllMocks();
     jest.spyOn(BrowserApi, "getTab").mockImplementation(async () => tabMock);
 
     const mockEnvironment = mock<Environment>();

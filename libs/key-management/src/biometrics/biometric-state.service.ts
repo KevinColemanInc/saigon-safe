@@ -5,17 +5,19 @@ import {
   EncryptedString,
   EncString,
 } from "@bitwarden/common/key-management/crypto/models/enc-string";
-import { GlobalState, StateProvider } from "@bitwarden/common/platform/state";
+import { ActiveUserState, GlobalState, StateProvider } from "@bitwarden/common/platform/state";
 import { UserId } from "@bitwarden/common/types/guid";
 
 import {
   BIOMETRIC_UNLOCK_ENABLED,
   BIOMETRIC_ENROLLED_KEY_ID,
+  BIOMETRIC_UNLOCK_SESSION_READY,
   ENCRYPTED_CLIENT_KEY_HALF,
   PROMPT_AUTOMATICALLY,
   PROMPT_CANCELLED,
   FINGERPRINT_VALIDATED,
   LAST_PROCESS_RELOAD,
+  REQUIRE_PASSWORD_ON_START,
 } from "./biometric.state";
 
 export abstract class BiometricStateService {
@@ -25,6 +27,8 @@ export abstract class BiometricStateService {
    * @returns An observable that emits `true` if the user has elected to store a biometric key to unlock their vault.
    */
   abstract biometricUnlockEnabled$(userId: UserId): Observable<boolean>;
+  abstract allowBiometricUnlockOnRestart$(userId?: UserId): Observable<boolean>;
+  abstract biometricUnlockSessionReady$(userId?: UserId): Observable<boolean>;
   /**
    * If the user has elected to require a password on first unlock of an application instance, this key will store the
    * encrypted client key half used to unlock the vault.
@@ -52,6 +56,10 @@ export abstract class BiometricStateService {
    * @param userId the user to update
    */
   abstract setBiometricUnlockEnabled(enabled: boolean, userId: UserId): Promise<void>;
+  abstract setAllowBiometricUnlockOnRestart(enabled: boolean, userId?: UserId): Promise<void>;
+  abstract getAllowBiometricUnlockOnRestart(userId?: UserId): Promise<boolean>;
+  abstract setBiometricUnlockSessionReady(ready: boolean, userId?: UserId): Promise<void>;
+  abstract getBiometricUnlockSessionReady(userId?: UserId): Promise<boolean>;
 
   /**
    * Gets the biometric unlock enabled state for the given user.
@@ -116,6 +124,8 @@ export abstract class BiometricStateService {
 }
 
 export class DefaultBiometricStateService implements BiometricStateService {
+  private requirePasswordOnStartState: ActiveUserState<boolean>;
+  private biometricUnlockSessionReadyState: ActiveUserState<boolean>;
   private promptCancelledState: GlobalState<Record<UserId, boolean>>;
   private fingerprintValidatedState: GlobalState<boolean>;
   private lastProcessReloadState: GlobalState<Date>;
@@ -123,6 +133,10 @@ export class DefaultBiometricStateService implements BiometricStateService {
   private lastProcessReload$: Observable<Date | null>;
 
   constructor(private stateProvider: StateProvider) {
+    this.requirePasswordOnStartState = this.stateProvider.getActive(REQUIRE_PASSWORD_ON_START);
+    this.biometricUnlockSessionReadyState = this.stateProvider.getActive(
+      BIOMETRIC_UNLOCK_SESSION_READY,
+    );
     this.promptCancelledState = this.stateProvider.getGlobal(PROMPT_CANCELLED);
 
     this.fingerprintValidatedState = this.stateProvider.getGlobal(FINGERPRINT_VALIDATED);
@@ -140,6 +154,42 @@ export class DefaultBiometricStateService implements BiometricStateService {
   biometricUnlockEnabled$(userId: UserId): Observable<boolean> {
     assertNonNullish(userId, "userId");
     return this.stateProvider.getUser(userId, BIOMETRIC_UNLOCK_ENABLED).state$.pipe(map(Boolean));
+  }
+
+  allowBiometricUnlockOnRestart$(userId?: UserId): Observable<boolean> {
+    const state$ = userId
+      ? this.stateProvider.getUser(userId, REQUIRE_PASSWORD_ON_START).state$
+      : this.requirePasswordOnStartState.state$;
+    return state$.pipe(map((requirePasswordOnStart) => requirePasswordOnStart !== true));
+  }
+
+  biometricUnlockSessionReady$(userId?: UserId): Observable<boolean> {
+    const state$ = userId
+      ? this.stateProvider.getUser(userId, BIOMETRIC_UNLOCK_SESSION_READY).state$
+      : this.biometricUnlockSessionReadyState.state$;
+    return state$.pipe(map(Boolean));
+  }
+
+  async setAllowBiometricUnlockOnRestart(enabled: boolean, userId?: UserId): Promise<void> {
+    const state = userId
+      ? this.stateProvider.getUser(userId, REQUIRE_PASSWORD_ON_START)
+      : this.requirePasswordOnStartState;
+    await state.update(() => !enabled);
+  }
+
+  async getAllowBiometricUnlockOnRestart(userId?: UserId): Promise<boolean> {
+    return await firstValueFrom(this.allowBiometricUnlockOnRestart$(userId));
+  }
+
+  async setBiometricUnlockSessionReady(ready: boolean, userId?: UserId): Promise<void> {
+    const state = userId
+      ? this.stateProvider.getUser(userId, BIOMETRIC_UNLOCK_SESSION_READY)
+      : this.biometricUnlockSessionReadyState;
+    await state.update(() => ready);
+  }
+
+  async getBiometricUnlockSessionReady(userId?: UserId): Promise<boolean> {
+    return await firstValueFrom(this.biometricUnlockSessionReady$(userId));
   }
 
   async getBiometricUnlockEnabled(userId: UserId): Promise<boolean> {

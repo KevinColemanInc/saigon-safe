@@ -282,10 +282,7 @@ export class AtRiskPasswordsComponent implements OnInit {
     const tab = await BrowserApi.getTabFromCurrentWindow();
     const tabUrl = tab?.url ?? tab?.pendingUrl;
 
-    if (
-      tab?.id == null ||
-      (tabUrl != null && tabUrl.startsWith(BrowserApi.getRuntimeURL("")))
-    ) {
+    if (tab?.id == null || (tabUrl != null && tabUrl.startsWith(BrowserApi.getRuntimeURL("")))) {
       return undefined;
     }
 

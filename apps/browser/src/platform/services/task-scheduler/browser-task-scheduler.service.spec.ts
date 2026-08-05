@@ -504,10 +504,7 @@ describe("BrowserTaskSchedulerService", () => {
     it("falls back to a plain timeout", () => {
       jest.spyOn(globalThis, "setTimeout");
 
-      browserTaskSchedulerService.setTimeout(
-        ScheduledTaskNames.loginStrategySessionTimeout,
-        1000,
-      );
+      browserTaskSchedulerService.setTimeout(ScheduledTaskNames.loginStrategySessionTimeout, 1000);
 
       expect(globalThis.setTimeout).toHaveBeenCalledWith(expect.any(Function), 1000);
     });
@@ -515,10 +512,7 @@ describe("BrowserTaskSchedulerService", () => {
     it("falls back to a plain interval", () => {
       jest.spyOn(globalThis, "setInterval");
 
-      browserTaskSchedulerService.setInterval(
-        ScheduledTaskNames.loginStrategySessionTimeout,
-        1000,
-      );
+      browserTaskSchedulerService.setInterval(ScheduledTaskNames.loginStrategySessionTimeout, 1000);
 
       expect(globalThis.setInterval).toHaveBeenCalledWith(expect.any(Function), 1000);
     });

@@ -6,6 +6,7 @@ import {
   browserExtensionApiKeys,
   getChromeOffscreenApi,
 } from "../browser/browser-extension-api-helpers";
+
 import { OffscreenDocumentService } from "./abstractions/offscreen-document";
 
 export class DefaultOffscreenDocumentService implements OffscreenDocumentService {

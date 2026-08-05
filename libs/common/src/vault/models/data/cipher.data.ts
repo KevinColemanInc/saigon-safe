@@ -101,12 +101,6 @@ export class CipherData {
       case CipherType.Passport:
         this.passport = response.passport && new PassportData(response.passport);
         break;
-      case CipherType.DriversLicense:
-        this.driversLicense = new DriversLicenseData(response.driversLicense);
-        break;
-      case CipherType.Passport:
-        this.passport = new PassportData(response.passport);
-        break;
       default:
         break;
     }

@@ -246,6 +246,25 @@ export class BiometricMessageHandlerService {
     }
   }
 
+  private async handleStoreBiometricUnlockKeyForUser(
+    message: LegacyMessage,
+    _appId: string,
+    persist: boolean,
+  ): Promise<boolean> {
+    if (message.keyB64 == null || message.userId == null) {
+      return false;
+    }
+
+    const userId = message.userId as UserId;
+    const key = SymmetricCryptoKey.fromString(message.keyB64);
+    if (persist) {
+      await this.biometricsService.enrollPersistent(userId, key);
+    } else {
+      await this.biometricsService.setBiometricProtectedUnlockKeyForUser(userId, key);
+    }
+    return true;
+  }
+
   private async send(message: any, appId: string) {
     message.timestamp = Date.now();
 

@@ -98,7 +98,8 @@
           *cdkVirtualFor="let cipher of group.ciphers"
           class="tw-group/vault-item"
           [ngClass]="{
-            'hover:tw-bg-hover-default hover:tw-cursor-pointer': showViewTextOnHover() && !readOnlyMode(),
+            'hover:tw-bg-hover-default hover:tw-cursor-pointer':
+              showViewTextOnHover() && !readOnlyMode(),
           }"
         >
           <button

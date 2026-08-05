@@ -5,20 +5,22 @@
     </ng-container>
   </popup-header>
   <bit-card class="tw-overflow-hidden tw-border-0">
-    <div class="tw-relative tw-rounded-xl tw-bg-primary-600 tw-p-5 tw-text-text-contrast">
+    <div class="tw-relative tw-rounded-xl tw-bg-primary-600 tw-p-5 tw-text-contrast">
       <div
-        class="tw-pointer-events-none tw-absolute tw--right-10 tw--top-10 tw-h-28 tw-w-28 tw-rounded-full tw-bg-primary-500"
+        class="tw-pointer-events-none tw-absolute tw--right-10 tw--top-10 tw-size-28 tw-rounded-full tw-bg-primary-500"
       ></div>
       <div
-        class="tw-pointer-events-none tw-absolute tw--bottom-12 tw-right-16 tw-h-24 tw-w-24 tw-rounded-full tw-bg-primary-700"
+        class="tw-pointer-events-none tw-absolute tw--bottom-12 tw-right-16 tw-size-24 tw-rounded-full tw-bg-primary-700"
       ></div>
       <div class="tw-relative tw-flex tw-items-start tw-justify-between tw-gap-4">
         <div class="tw-max-w-[240px]">
-          <div class="tw-inline-flex tw-rounded-full tw-bg-white/15 tw-px-3 tw-py-1 tw-text-xs tw-font-semibold">
+          <div
+            class="tw-inline-flex tw-rounded-full tw-bg-bg-contrast-soft tw-px-3 tw-py-1 tw-text-xs tw-font-semibold"
+          >
             Saigon Safe
           </div>
           <h2 class="tw-mt-3 tw-text-lg tw-font-semibold">Secure apps, clear download paths</h2>
-          <p class="tw-mt-2 tw-text-sm tw-leading-6 tw-text-text-contrast/85">
+          <p class="tw-mt-2 tw-text-sm tw-leading-6 tw-text-contrast">
             Official downloads and release notes are published through the Saigon Safe GitHub
             project, not third-party store badges.
           </p>
@@ -31,7 +33,7 @@
       </div>
       <div class="tw-relative tw-mt-5 tw-flex tw-flex-wrap tw-gap-3">
         <a
-          class="tw-inline-flex tw-items-center tw-justify-center tw-rounded-lg tw-bg-white tw-px-4 tw-py-2 tw-text-sm tw-font-semibold tw-text-primary-700 tw-no-underline"
+          class="tw-inline-flex tw-items-center tw-justify-center tw-rounded-lg tw-bg-bg-white tw-px-4 tw-py-2 tw-text-sm tw-font-semibold tw-text-primary-700 tw-no-underline"
           [href]="releasesUrl"
           target="_blank"
           rel="noreferrer"
@@ -39,7 +41,7 @@
           View GitHub releases
         </a>
         <a
-          class="tw-inline-flex tw-items-center tw-justify-center tw-rounded-lg tw-border tw-border-white/30 tw-px-4 tw-py-2 tw-text-sm tw-font-semibold tw-text-text-contrast tw-no-underline"
+          class="tw-inline-flex tw-items-center tw-justify-center tw-rounded-lg tw-border tw-border-border-focus-contrast tw-px-4 tw-py-2 tw-text-sm tw-font-semibold tw-text-contrast tw-no-underline"
           [href]="repoUrl"
           target="_blank"
           rel="noreferrer"
@@ -59,16 +61,20 @@
     <div class="tw-mt-4 tw-grid tw-gap-3">
       <a
         *ngFor="let download of mobileDownloads"
-        class="tw-flex tw-items-center tw-justify-between tw-gap-4 tw-rounded-xl tw-border tw-border-secondary-300 tw-bg-background-alt tw-p-4 tw-no-underline hover:tw-border-primary-400 hover:tw-bg-primary-50"
+        class="tw-flex tw-items-center tw-justify-between tw-gap-4 tw-rounded-xl tw-border tw-border-secondary-300 tw-bg-background-alt tw-p-4 tw-no-underline hover:tw-border-border-accent-primary hover:tw-bg-bg-accent-primary-soft"
         [href]="download.href"
         target="_blank"
         rel="noreferrer"
       >
         <div>
           <div class="tw-text-sm tw-font-semibold tw-text-main">{{ download.platform }}</div>
-          <div class="tw-mt-1 tw-text-sm tw-leading-5 tw-text-muted">{{ download.description }}</div>
+          <div class="tw-mt-1 tw-text-sm tw-leading-5 tw-text-muted">
+            {{ download.description }}
+          </div>
         </div>
-        <div class="tw-shrink-0 tw-rounded-lg tw-bg-primary-600 tw-px-3 tw-py-2 tw-text-xs tw-font-semibold tw-text-text-contrast">
+        <div
+          class="tw-shrink-0 tw-rounded-lg tw-bg-primary-600 tw-px-3 tw-py-2 tw-text-xs tw-font-semibold tw-text-contrast"
+        >
           {{ download.cta }}
         </div>
       </a>
@@ -78,8 +84,10 @@
   <h2 class="tw-mt-6" bitTypography="h6">Desktop</h2>
   <bit-card>
     <div class="tw-flex tw-items-start tw-gap-4">
-      <div class="tw-flex tw-h-12 tw-w-12 tw-shrink-0 tw-items-center tw-justify-center tw-rounded-xl tw-bg-primary-50">
-        <img src="../../../images/icon48.png" alt="Saigon Safe icon" class="tw-h-8 tw-w-8" />
+      <div
+        class="tw-flex tw-size-12 tw-shrink-0 tw-items-center tw-justify-center tw-rounded-xl tw-bg-bg-accent-primary-soft"
+      >
+        <img src="../../../images/icon48.png" alt="Saigon Safe icon" class="tw-size-8" />
       </div>
       <div class="tw-flex-1">
         <p class="tw-mb-0 tw-text-sm tw-leading-6 tw-text-main">
@@ -89,7 +97,7 @@
         </p>
         <div class="tw-mt-4 tw-flex tw-flex-wrap tw-gap-3">
           <a
-            class="tw-inline-flex tw-items-center tw-justify-center tw-rounded-lg tw-bg-primary-600 tw-px-4 tw-py-2 tw-text-sm tw-font-semibold tw-text-text-contrast tw-no-underline"
+            class="tw-inline-flex tw-items-center tw-justify-center tw-rounded-lg tw-bg-primary-600 tw-px-4 tw-py-2 tw-text-sm tw-font-semibold tw-text-contrast tw-no-underline"
             [href]="releasesUrl"
             target="_blank"
             rel="noreferrer"

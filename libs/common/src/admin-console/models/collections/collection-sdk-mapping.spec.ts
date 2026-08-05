@@ -1,6 +1,5 @@
 import {
   Collection as SdkCollection,
-  CollectionType as SdkCollectionType,
   CollectionView as SdkCollectionView,
   EncString as SdkEncString,
 } from "@bitwarden/sdk-internal";

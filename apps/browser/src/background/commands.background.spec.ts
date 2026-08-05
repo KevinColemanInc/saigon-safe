@@ -26,6 +26,9 @@ jest.mock("../auth/popup/utils/auth-popout-window", () => ({
 jest.mock("../platform/browser/browser-api", () => ({
   BrowserApi: {
     getSidebarAction: jest.fn(),
+    getSidePanelApi: jest.fn(),
+    openSidePanel: jest.fn(),
+    closeSidePanel: jest.fn(),
     closePopup: jest.fn(),
     getExtensionViews: jest.fn(),
     setSidePanelOptions: jest.fn(),
@@ -83,6 +86,15 @@ describe("CommandsBackground", () => {
 
     chromeWithSidePanel = chrome as typeof chrome & { sidePanel?: any };
     delete chromeWithSidePanel.sidePanel;
+    (BrowserApi.getSidePanelApi as jest.Mock).mockImplementation(
+      () => chromeWithSidePanel.sidePanel,
+    );
+    (BrowserApi.openSidePanel as jest.Mock).mockImplementation((options) =>
+      chromeWithSidePanel.sidePanel?.open?.(options),
+    );
+    (BrowserApi.closeSidePanel as jest.Mock).mockImplementation((options) =>
+      chromeWithSidePanel.sidePanel?.close?.(options),
+    );
 
     (BrowserApi.setSidePanelOptions as jest.Mock).mockResolvedValue(undefined);
     (BrowserApi.tabSendMessageData as jest.Mock).mockResolvedValue(undefined);
@@ -147,7 +159,7 @@ describe("CommandsBackground", () => {
     expect(openUnlockPopout).not.toHaveBeenCalled();
   });
 
-  it("opens the Firefox unlock popout for the autofill login shortcut when locked", async () => {
+  it("opens the Firefox sidebar for the autofill login shortcut when locked", async () => {
     const tab = { id: 7, windowId: 3 } as chrome.tabs.Tab;
     const addListener = jest.fn();
     const sidebarOpen = jest.fn().mockResolvedValue(undefined);
@@ -167,18 +179,23 @@ describe("CommandsBackground", () => {
     await flushPromises();
 
     expect(authService.getAuthStatus).not.toHaveBeenCalled();
-    expect(sidebarOpen).not.toHaveBeenCalled();
-    expect(BrowserApi.tabSendMessageData).not.toHaveBeenCalled();
-    expect(openUnlockPopout).toHaveBeenCalledWith(tab, {
-      commandToRetry: {
-        message: {
-          command: ExtensionCommand.AutofillLogin,
-          closeActivityBarAfterAutofill: true,
+    expect(sidebarOpen).toHaveBeenCalled();
+    expect(BrowserApi.tabSendMessageData).toHaveBeenNthCalledWith(
+      1,
+      tab,
+      "addToLockedVaultPendingNotifications",
+      {
+        commandToRetry: {
+          message: {
+            command: ExtensionCommand.AutofillLogin,
+            closeActivityBarAfterAutofill: true,
+          },
+          sender: { tab },
         },
-        sender: { tab },
+        target: "commands.background",
       },
-      target: "commands.background",
-    });
+    );
+    expect(openUnlockPopout).not.toHaveBeenCalled();
   });
 
   it("does not open the Chrome side panel for the autofill login shortcut when unlocked", async () => {
@@ -547,7 +564,10 @@ describe("CommandsBackground", () => {
       "addToLockedVaultPendingNotifications",
       {
         commandToRetry: {
-          message: { command: ExtensionCommand.AutofillLogin },
+          message: {
+            command: ExtensionCommand.AutofillLogin,
+            closeActivityBarAfterAutofill: true,
+          },
           sender: { tab },
         },
         target: "commands.background",
@@ -600,7 +620,10 @@ describe("CommandsBackground", () => {
     );
     expect(openUnlockPopout).toHaveBeenCalledWith(tab, {
       commandToRetry: {
-        message: { command: ExtensionCommand.AutofillLogin },
+        message: {
+          command: ExtensionCommand.AutofillLogin,
+          closeActivityBarAfterAutofill: true,
+        },
         sender: { tab },
       },
       target: "commands.background",

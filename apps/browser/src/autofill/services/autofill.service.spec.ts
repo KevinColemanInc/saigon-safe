@@ -105,6 +105,7 @@ describe("AutofillService", () => {
   const platformUtilsService = mock<PlatformUtilsService>();
   let activeAccountStatusMock$: BehaviorSubject<AuthenticationStatus>;
   let authService: MockProxy<AuthService>;
+  let billingAccountProfileStateService: MockProxy<BillingAccountProfileStateService>;
   let configService: MockProxy<ConfigService>;
   let enableRoutingAnimationMock$: BehaviorSubject<boolean>;
   let enableAutofillAnimationMock$: BehaviorSubject<boolean>;

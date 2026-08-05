@@ -124,12 +124,6 @@ export class Cipher extends Domain implements Decryptable<CipherView> {
       case CipherType.Passport:
         this.passport = obj.passport && new Passport(obj.passport);
         break;
-      case CipherType.DriversLicense:
-        this.driversLicense = new DriversLicense(obj.driversLicense);
-        break;
-      case CipherType.Passport:
-        this.passport = new Passport(obj.passport);
-        break;
       default:
         break;
     }

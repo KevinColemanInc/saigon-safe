@@ -73,6 +73,7 @@ describe("NativeMessagingBackground", () => {
     appIdService.getAppId.mockResolvedValue(mockAppId);
     accountService.activeAccount$ = of(mockAccount);
     platformUtilsService.isSafari.mockReturnValue(false);
+    (BrowserApi.permissionsGranted as jest.Mock).mockResolvedValue(true);
 
     (BrowserApi.connectNative as jest.Mock).mockReturnValue({
       onMessage: {

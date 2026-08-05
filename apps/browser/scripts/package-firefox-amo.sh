@@ -11,17 +11,14 @@ SCRIPT_ROOT="$(cd "$(dirname "$0")" && pwd)"
 BROWSER_ROOT="$(cd "$SCRIPT_ROOT/.." && pwd)"
 REPO_ROOT="$(cd "$BROWSER_ROOT/../.." && pwd)"
 
-increment_browser_version() {
-  node - "$REPO_ROOT/package-lock.json" "$BROWSER_ROOT/package.json" "$BROWSER_ROOT/src/manifest.json" "$BROWSER_ROOT/src/manifest.v3.json" <<'NODE'
+read_browser_version() {
+  node - "$BROWSER_ROOT/package.json" "$BROWSER_ROOT/src/manifest.json" "$BROWSER_ROOT/src/manifest.v3.json" <<'NODE'
 const fs = require("fs");
 
-const [lockPath, packagePath, manifestPath, manifestV3Path] = process.argv.slice(2);
+const [packagePath, manifestPath, manifestV3Path] = process.argv.slice(2);
 const files = [packagePath, manifestPath, manifestV3Path];
 
 const readJson = (path) => JSON.parse(fs.readFileSync(path, "utf8"));
-const writeJson = (path, contents) => {
-  fs.writeFileSync(path, `${JSON.stringify(contents, null, 2)}\n`);
-};
 
 const packageJson = readJson(packagePath);
 const manifestJson = readJson(manifestPath);
@@ -42,34 +39,18 @@ if (uniqueVersions.length !== 1) {
   );
 }
 
-const currentVersion = uniqueVersions[0];
-const versionMatch = currentVersion.match(/^(\d+)\.(\d+)\.(\d+)$/);
+const version = uniqueVersions[0];
+const versionMatch = version.match(/^(\d+)\.(\d+)\.(\d+)$/);
 
 if (versionMatch == null) {
-  throw new Error(`Unsupported browser version format: ${currentVersion}`);
+  throw new Error(`Unsupported browser version format: ${version}`);
 }
 
-const nextVersion = `${versionMatch[1]}.${versionMatch[2]}.${Number(versionMatch[3]) + 1}`;
-
-packageJson.version = nextVersion;
-manifestJson.version = nextVersion;
-manifestV3Json.version = nextVersion;
-
-writeJson(packagePath, packageJson);
-writeJson(manifestPath, manifestJson);
-writeJson(manifestV3Path, manifestV3Json);
-
-const packageLockJson = readJson(lockPath);
-if (packageLockJson.packages?.["apps/browser"] != null) {
-  packageLockJson.packages["apps/browser"].version = nextVersion;
-  writeJson(lockPath, packageLockJson);
-}
-
-process.stdout.write(nextVersion);
+process.stdout.write(version);
 NODE
 }
 
-BROWSER_VERSION="$(increment_browser_version)"
+BROWSER_VERSION="$(read_browser_version)"
 BUILD_DIR="$BROWSER_ROOT/build"
 DIST_DIR="$BROWSER_ROOT/dist"
 DIST_BUILD_DIR="$DIST_DIR/dist-firefox"
@@ -89,7 +70,7 @@ cleanup_previous_artifacts() {
 mkdir -p "$DIST_DIR"
 cleanup_previous_artifacts
 
-echo "Bumped browser version for AMO to $BROWSER_VERSION"
+echo "Packaging browser version $BROWSER_VERSION for AMO"
 echo "Building Firefox extension for AMO..."
 (cd "$BROWSER_ROOT" && npm run build:prod:firefox)
 
@@ -137,16 +118,16 @@ This archive is structured in two parts:
 
 ## Operating system / build environment
 Tested with:
-- Node.js 22.12.0 or newer
-- npm 10.x
+- Node.js 24.17.0
+- npm 11.x
 
-This repository pins Node with \`.nvmrc\` (\`v22\`) and declares:
-- node: \`>=22.12.0\`
-- npm: \`~10\`
+This repository pins Node with \`.nvmrc\` (\`v24.17.0\`) and declares:
+- node: \`>=24.17.0\`
+- npm: \`~11\`
 
 ## Install requirements
-1. Install Node.js 22.12.0 or newer
-2. Install npm 10.x
+1. Install Node.js 24.17.0
+2. Install npm 11.x
 3. From the \`source/\` directory, install dependencies:
 
 \`\`\`bash

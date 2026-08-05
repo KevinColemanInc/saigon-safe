@@ -5,10 +5,7 @@ import {
   SHADOW_ROOT_CANDIDATE_NODE_NAMES,
 } from "@bitwarden/common/autofill/constants";
 
-import {
-  getChromeOpenOrClosedShadowRoot,
-  getNodeOpenOrClosedShadowRoot,
-} from "../../platform/browser/browser-extension-api-helpers";
+import { getNodeOpenOrClosedShadowRoot } from "../../platform/browser/browser-extension-api-helpers";
 import { stopwatch } from "../content/performance";
 import { nodeIsElement } from "../utils";
 

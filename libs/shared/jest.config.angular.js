@@ -17,7 +17,6 @@ const presetConfig = createCjsPreset({
 /** @type {import('jest').Config} */
 module.exports = {
   ...presetConfig,
-  testEnvironment: path.resolve(__dirname, "test.environment.ts"),
   testMatch: ["**/+(*.)+(spec).+(ts)"],
 
   // oauth4webapi is ESM-only; allow jest-preset-angular's transformer to compile it.

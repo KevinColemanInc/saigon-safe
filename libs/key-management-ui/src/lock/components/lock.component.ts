@@ -4,8 +4,11 @@ import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from "@angula
 import { Router, ActivatedRoute } from "@angular/router";
 import {
   BehaviorSubject,
+  debounceTime,
   filter,
   firstValueFrom,
+  fromEvent,
+  merge,
   timer,
   mergeMap,
   Subject,
@@ -202,6 +205,7 @@ export class LockComponent implements OnInit, OnDestroy {
       await this.desktopOnInit();
     } else if (this.clientType === ClientType.Browser) {
       this.setBiometricUnlockButtonUi();
+      this.listenForBrowserActivityBarFocus();
     }
   }
 
@@ -264,6 +268,13 @@ export class LockComponent implements OnInit, OnDestroy {
         switchMap(async (account) => {
           await this.handleActiveAccountChange(account);
           this.loading = false;
+          if (
+            this.clientType === ClientType.Browser &&
+            this.inBrowserActivityBar() &&
+            !this.shouldClosePopout
+          ) {
+            this.focusInputSoon();
+          }
         }),
         takeUntil(this.destroy$),
       )
@@ -297,6 +308,17 @@ export class LockComponent implements OnInit, OnDestroy {
     }
 
     await this.setDefaultActiveUnlockOption(this.unlockOptions);
+
+    if (
+      this.clientType === ClientType.Browser &&
+      this.platformUtilsService.getDevice() === DeviceType.FirefoxExtension &&
+      this.inBrowserActivityBar() &&
+      this.activeUnlockOption !== UnlockOption.Biometrics
+    ) {
+      await this.lockComponentService.popOutBrowserExtension();
+      this.shouldClosePopout = true;
+      return;
+    }
 
     if (this.unlockOptions?.biometrics.enabled) {
       await this.handleBiometricsUnlockEnabled(activeAccount.id);
@@ -736,9 +758,65 @@ export class LockComponent implements OnInit, OnDestroy {
     this.showPassword = false;
   }
 
+  private listenForBrowserActivityBarFocus() {
+    if (!this.inBrowserActivityBar()) {
+      return;
+    }
+
+    merge(
+      fromEvent(window, "focus"),
+      fromEvent(document, "visibilitychange").pipe(
+        filter(() => document.visibilityState === "visible"),
+      ),
+    )
+      .pipe(debounceTime(50), takeUntil(this.destroy$))
+      .subscribe(() => this.focusInputSoon());
+  }
+
+  private inBrowserActivityBar(): boolean {
+    return (
+      typeof window !== "undefined" &&
+      (window.location.href.includes("uilocation=sidebar") ||
+        window.location.href.includes("uilocation=sidepanel"))
+    );
+  }
+
+  private focusInputSoon() {
+    window.setTimeout(() => {
+      if (this.activateBrowserActivityBarUnlockInput()) {
+        window.setTimeout(() => this.focusInput(), 0);
+        return;
+      }
+      this.focusInput();
+    }, 0);
+  }
+
+  private activateBrowserActivityBarUnlockInput(): boolean {
+    if (
+      !this.inBrowserActivityBar() ||
+      !this.unlockOptions ||
+      this.activeUnlockOption !== UnlockOption.Biometrics
+    ) {
+      return false;
+    }
+
+    if (this.unlockOptions.masterPassword.enabled) {
+      this.activeUnlockOption = UnlockOption.MasterPassword;
+      return true;
+    }
+
+    if (this.unlockOptions.pin.enabled) {
+      this.activeUnlockOption = UnlockOption.Pin;
+      return true;
+    }
+
+    return false;
+  }
+
   private focusInput() {
     if (this.unlockOptions) {
-      document.getElementById(this.unlockOptions.pin.enabled ? "pin" : "masterPassword")?.focus();
+      const inputId = this.activeUnlockOption === UnlockOption.Pin ? "pin" : "masterPassword";
+      document.getElementById(inputId)?.focus();
     }
   }
 
@@ -763,7 +841,8 @@ export class LockComponent implements OnInit, OnDestroy {
     }
     return (
       this.unlockOptions.biometrics.biometricsStatus !== BiometricsStatus.PlatformUnsupported &&
-      this.unlockOptions.biometrics.biometricsStatus !== BiometricsStatus.NotEnabledLocally
+      (this.unlockOptions.biometrics.biometricsStatus !== BiometricsStatus.NotEnabledLocally ||
+        this.clientType === ClientType.Browser)
     );
   }
 
@@ -785,6 +864,9 @@ export class LockComponent implements OnInit, OnDestroy {
           this.activeAccount?.email,
         );
       case BiometricsStatus.NotEnabledLocally:
+        if (this.clientType === ClientType.Browser) {
+          return this.i18nService.t("biometricsNotEnabledDesc");
+        }
         return this.i18nService.t(
           "biometricsStatusHelptextNotEnabledInDesktop",
           this.activeAccount?.email,

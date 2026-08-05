@@ -35,13 +35,15 @@ export class DownloadBitwardenComponent implements OnInit {
   readonly mobileDownloads = [
     {
       platform: "iPhone & iPad",
-      description: "Track mobile release availability and source updates from the Saigon Safe repository.",
+      description:
+        "Track mobile release availability and source updates from the Saigon Safe repository.",
       href: this.releasesUrl,
       cta: "View release feed",
     },
     {
       platform: "Android",
-      description: "Use the Saigon Safe release page for Android build availability and project updates.",
+      description:
+        "Use the Saigon Safe release page for Android build availability and project updates.",
       href: this.releasesUrl,
       cta: "Open GitHub releases",
     },

@@ -188,10 +188,9 @@ describe("BiometricStateService", () => {
     it("stores the inverse requirePasswordOnStart value", async () => {
       await sut.setAllowBiometricUnlockOnRestart(false);
 
-      expect(stateProvider.activeUser.getFake(REQUIRE_PASSWORD_ON_START).nextMock).toHaveBeenCalledWith([
-        userId,
-        true,
-      ]);
+      expect(
+        stateProvider.activeUser.getFake(REQUIRE_PASSWORD_ON_START).nextMock,
+      ).toHaveBeenCalledWith([userId, true]);
       expect(await firstValueFrom(sut.allowBiometricUnlockOnRestart$())).toBe(false);
     });
   });

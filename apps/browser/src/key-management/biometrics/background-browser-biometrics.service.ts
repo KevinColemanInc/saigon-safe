@@ -208,9 +208,47 @@ export class BackgroundBrowserBiometricsService extends BiometricsService {
   async setBiometricProtectedUnlockKeyForUser(
     userId: UserId,
     value: SymmetricCryptoKey,
-  ): Promise<void> {}
-  async enrollPersistent(userId: UserId, key: SymmetricCryptoKey): Promise<void> {}
+  ): Promise<void> {
+    try {
+      const setResponse = await this.nativeMessagingBackground().callCommand({
+        command: BiometricsCommands.SetBiometricUnlockKeyForUser,
+        userId,
+        keyB64: value.keyB64,
+      });
+      if (setResponse?.response !== true) {
+        throw new Error("Failed to store biometric unlock key");
+      }
+
+      if (await this.biometricStateService.getAllowBiometricUnlockOnRestart(userId)) {
+        const persistResponse = await this.nativeMessagingBackground().callCommand({
+          command: BiometricsCommands.PersistBiometricUnlockKeyForUser,
+          userId,
+          keyB64: value.keyB64,
+        });
+        if (persistResponse?.response !== true) {
+          this.logService.warning(
+            "[BackgroundBrowserBiometricsService] Failed to persist biometric unlock key",
+          );
+        }
+      }
+
+      await this.biometricStateService.setBiometricUnlockSessionReady(true, userId);
+    } catch (error) {
+      await this.biometricStateService.setBiometricUnlockSessionReady(false, userId);
+      this.logService.warning(
+        "[BackgroundBrowserBiometricsService] Failed to provision biometric unlock key",
+        error,
+      );
+    }
+  }
+  async enrollPersistent(userId: UserId, key: SymmetricCryptoKey): Promise<void> {
+    await this.nativeMessagingBackground().callCommand({
+      command: BiometricsCommands.PersistBiometricUnlockKeyForUser,
+      userId,
+      keyB64: key.keyB64,
+    });
+  }
   async hasPersistentKey(userId: UserId): Promise<boolean> {
-    return false;
+    return await this.biometricStateService.getAllowBiometricUnlockOnRestart(userId);
   }
 }

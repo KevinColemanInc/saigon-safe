@@ -1,5 +1,4 @@
 import { mock } from "jest-mock-extended";
-import { of } from "rxjs";
 
 import { VaultTimeoutSettingsService } from "@bitwarden/common/key-management/vault-timeout";
 import { ConfigService } from "@bitwarden/common/platform/abstractions/config/config.service";
@@ -79,6 +78,7 @@ describe("background browser biometrics service tests", function () {
     it("stores a session key and persists it when restart unlock is allowed", async () => {
       nativeMessagingBackground.callCommand.mockResolvedValue({ response: true });
       nativeMessagingBackground.connected = true;
+      biometricStateService.getAllowBiometricUnlockOnRestart.mockResolvedValue(true);
 
       await service.setBiometricProtectedUnlockKeyForUser(userId, userKey);
 

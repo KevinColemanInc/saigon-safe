@@ -34,8 +34,8 @@ import {
   CipherViewLikeUtils,
 } from "@bitwarden/common/vault/utils/cipher-view-like-utils";
 
-import { runInsideAngular } from "../../../platform/browser/run-inside-angular.operator";
 import BrowserPopupUtils from "../../../platform/browser/browser-popup-utils";
+import { runInsideAngular } from "../../../platform/browser/run-inside-angular.operator";
 import { PopupViewCacheService } from "../../../platform/popup/view-cache/popup-view-cache.service";
 import { waitUntil } from "../../util";
 import { PopupCipherViewLike } from "../views/popup-cipher.view";
@@ -220,9 +220,7 @@ export class VaultPopupItemsService {
    */
   filteredCiphers$: Observable<PopupCipherViewLike[]> = this._filteredCipherList$.pipe(
     map((ciphers) =>
-      [...ciphers].sort(
-        this.cipherService.sortCiphersByLastUsedThenName.bind(this.cipherService),
-      ),
+      [...ciphers].sort(this.cipherService.sortCiphersByLastUsedThenName.bind(this.cipherService)),
     ),
     shareReplay({ refCount: false, bufferSize: 1 }),
   );

@@ -1,7 +1,9 @@
 import { signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 
-import { DialogRef } from "../dialog.service";
+import { I18nService } from "@bitwarden/common/platform/abstractions/i18n.service";
+
+import { DialogRef } from "../dialog-ref";
 import { DrawerService } from "../drawer.service";
 
 import { DialogComponent } from "./dialog.component";
@@ -12,8 +14,7 @@ describe("DialogComponent", () => {
       portal: signal(undefined),
       pushWidthPx: signal(0),
       isPushMode: signal(false),
-      open: jest.fn(),
-      close: jest.fn(),
+      stackDepth: signal(1),
       declarePushWidth: jest.fn(),
     }) satisfies Partial<DrawerService>;
 
@@ -23,6 +24,7 @@ describe("DialogComponent", () => {
       providers: [
         { provide: DrawerService, useValue: createDrawerService() },
         { provide: DialogRef, useValue: { isDrawer: true, disableClose: false } },
+        { provide: I18nService, useValue: { t: (key: string) => key } },
       ],
     });
 

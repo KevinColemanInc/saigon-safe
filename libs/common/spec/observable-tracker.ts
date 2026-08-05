@@ -113,10 +113,16 @@ export class ObservableTracker<T> {
 }
 function clone(value: any): any {
   if (global.structuredClone != undefined) {
-    return structuredClone(value);
-  } else {
-    return JSON.parse(JSON.stringify(value));
+    try {
+      return structuredClone(value);
+    } catch {
+      // Jest mocks and browser API objects can contain functions or proxies that the
+      // structured clone algorithm rejects. The tracker only needs a stable snapshot.
+      return JSON.parse(JSON.stringify(value));
+    }
   }
+
+  return JSON.parse(JSON.stringify(value));
 }
 
 /** A test helper that builds an @see{@link ObservableTracker}, which can be used to assert things about the

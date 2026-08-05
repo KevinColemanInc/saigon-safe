@@ -140,7 +140,7 @@ describe("GeneratedLoginItemService", () => {
 
     expect(toastService.showToast).toHaveBeenCalledWith({
       variant: "error",
-      title: null,
+      title: undefined,
       message: "generateLoginInvalidPage",
     });
     expect(cipherService.createWithServer).not.toHaveBeenCalled();
@@ -156,7 +156,7 @@ describe("GeneratedLoginItemService", () => {
     expect(result).toBe(false);
     expect(toastService.showToast).toHaveBeenCalledWith({
       variant: "error",
-      title: null,
+      title: undefined,
       message: "generateLoginMissingUsername",
     });
     expect(cipherService.createWithServer).not.toHaveBeenCalled();
@@ -172,7 +172,7 @@ describe("GeneratedLoginItemService", () => {
     expect(result).toBe(false);
     expect(toastService.showToast).toHaveBeenCalledWith({
       variant: "error",
-      title: null,
+      title: undefined,
       message: "unexpectedError",
     });
   });

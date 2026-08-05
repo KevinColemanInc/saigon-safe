@@ -1,11 +1,12 @@
 #!/usr/bin/env node
+/* eslint-disable @typescript-eslint/no-require-imports, no-console */
 
+const cp = require("node:child_process");
 const fs = require("node:fs");
 const fsp = require("node:fs/promises");
 const net = require("node:net");
 const os = require("node:os");
 const path = require("node:path");
-const cp = require("node:child_process");
 
 const SCRIPT_ROOT = __dirname;
 const BROWSER_ROOT = path.resolve(SCRIPT_ROOT, "..");
@@ -20,9 +21,7 @@ const DEFAULT_FIREFOX_PATHS = [
 const INSTALL_SETTLE_MS = 3000;
 const SOCKET_CONNECT_TIMEOUT_MS = 2000;
 const STARTUP_TIMEOUT_MS = 30000;
-const IGNORED_INSTALL_STDERR_PATTERNS = [
-  /load_ratio\(\).*irrelevant for this storage backend/i,
-];
+const IGNORED_INSTALL_STDERR_PATTERNS = [/load_ratio\(\).*irrelevant for this storage backend/i];
 
 function debugLog(message) {
   if (!process.env.DEBUG_FIREFOX_INSTALL_TEST) {
@@ -31,7 +30,7 @@ function debugLog(message) {
 
   fs.appendFileSync(
     process.env.DEBUG_FIREFOX_INSTALL_TEST,
-    `${new Date().toISOString()} ${message}\n`
+    `${new Date().toISOString()} ${message}\n`,
   );
 }
 
@@ -70,9 +69,7 @@ function runCommand(command, args, options = {}) {
   });
 
   if (result.status !== 0) {
-    throw new Error(
-      `${command} ${args.join(" ")} exited with code ${result.status ?? "unknown"}`
-    );
+    throw new Error(`${command} ${args.join(" ")} exited with code ${result.status ?? "unknown"}`);
   }
 }
 
@@ -84,7 +81,7 @@ function resolveFirefoxPath() {
   }
 
   throw new Error(
-    `Firefox executable not found. Set FIREFOX_PATH or install Firefox in one of: ${DEFAULT_FIREFOX_PATHS.join(", ")}`
+    `Firefox executable not found. Set FIREFOX_PATH or install Firefox in one of: ${DEFAULT_FIREFOX_PATHS.join(", ")}`,
   );
 }
 
@@ -206,10 +203,7 @@ function filterInstallWarnings(stderrDelta) {
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean)
-    .filter(
-      (line) =>
-        !IGNORED_INSTALL_STDERR_PATTERNS.some((pattern) => pattern.test(line))
-    );
+    .filter((line) => !IGNORED_INSTALL_STDERR_PATTERNS.some((pattern) => pattern.test(line)));
 }
 
 async function removeDirectory(dirPath) {
@@ -225,10 +219,7 @@ async function terminateFirefox(child, profileDir) {
     stdio: "ignore",
   });
 
-  await Promise.race([
-    new Promise((resolve) => child.once("exit", resolve)),
-    sleep(5000),
-  ]);
+  await Promise.race([new Promise((resolve) => child.once("exit", resolve)), sleep(5000)]);
 
   if (child.exitCode === null) {
     child.kill("SIGKILL");
@@ -255,9 +246,7 @@ async function main() {
   const manifest = JSON.parse(fs.readFileSync(BUILD_MANIFEST_PATH, "utf8"));
   const expectedExtensionId = findGeckoId(manifest);
   if (!expectedExtensionId) {
-    throw new Error(
-      `No Firefox extension ID found in ${BUILD_MANIFEST_PATH}`
-    );
+    throw new Error(`No Firefox extension ID found in ${BUILD_MANIFEST_PATH}`);
   }
 
   const profileDir = await fsp.mkdtemp(path.join(os.tmpdir(), "bw-ff-profile-"));
@@ -277,7 +266,7 @@ async function main() {
     ],
     {
       stdio: ["ignore", "ignore", "pipe"],
-    }
+    },
   );
 
   let firefoxStderr = "";
@@ -315,17 +304,15 @@ async function main() {
 
     if (install.extension !== expectedExtensionId) {
       throw new Error(
-        `Installed extension ID mismatch. Expected ${expectedExtensionId}, got ${install.extension}`
+        `Installed extension ID mismatch. Expected ${expectedExtensionId}, got ${install.extension}`,
       );
     }
 
-    const installWarnings = filterInstallWarnings(
-      firefoxStderr.slice(installLogStart)
-    );
+    const installWarnings = filterInstallWarnings(firefoxStderr.slice(installLogStart));
     debugLog(`main:installWarnings ${installWarnings.length}`);
     if (installWarnings.length > 0) {
       throw new Error(
-        `Firefox reported warnings while installing the extension:\n${installWarnings.join("\n")}`
+        `Firefox reported warnings while installing the extension:\n${installWarnings.join("\n")}`,
       );
     }
 

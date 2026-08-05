@@ -27,7 +27,6 @@ import { SendType } from "@bitwarden/common/tools/send/types/send-type";
 import { SendId } from "@bitwarden/common/types/guid";
 import {
   AsyncActionsModule,
-  AutofocusDirective,
   CalloutComponent,
   DialogRef,
   DialogService,

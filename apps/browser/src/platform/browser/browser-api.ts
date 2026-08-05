@@ -12,10 +12,7 @@ import { TabMessage } from "../../types/tab-messages";
 import { BrowserPlatformUtilsService } from "../services/platform-utils/browser-platform-utils.service";
 
 import { registerContentScriptsPolyfill } from "./browser-api.register-content-scripts-polyfill";
-import {
-  browserExtensionApiKeys,
-  getChromeSidePanelApi,
-} from "./browser-extension-api-helpers";
+import { browserExtensionApiKeys, getChromeSidePanelApi } from "./browser-extension-api-helpers";
 import { ExtensionInstallType } from "./extension-install-type";
 
 export class BrowserApi {
@@ -509,11 +506,19 @@ export class BrowserApi {
       BrowserApi.isManifestVersion(3)
     ) {
       const contexts = await chrome.runtime.getContexts({});
-      return contexts.some((context) => context.contextType === "POPUP");
+      return contexts.some(
+        (context) => context.contextType === "POPUP" || context.contextType === "SIDE_PANEL",
+      );
     }
 
     // MV2/Safari — background page can use getExtensionViews
-    return BrowserApi.getExtensionViews({ type: "popup" }).length > 0;
+    if (BrowserApi.getExtensionViews({ type: "popup" }).length > 0) {
+      return true;
+    }
+
+    return BrowserApi.getExtensionViews({ type: "tab" }).some((view) =>
+      view.location?.href.includes("uilocation=sidebar"),
+    );
   }
 
   /**
@@ -729,6 +734,9 @@ export class BrowserApi {
    * Must be called in response to a user gesture (context menu click qualifies).
    */
   static async openSidePanel(options: { tabId?: number; windowId?: number }): Promise<void> {
+    if (!BrowserApi.isSidePanelApiSupported) {
+      return;
+    }
     const sidePanelApi = BrowserApi.getSidePanelApi();
     if (typeof sidePanelApi?.open !== "function") {
       return;
@@ -745,6 +753,9 @@ export class BrowserApi {
     enabled?: boolean;
     tabId?: number;
   }): Promise<void> {
+    if (!BrowserApi.isSidePanelApiSupported) {
+      return;
+    }
     const sidePanelApi = BrowserApi.getSidePanelApi();
     if (typeof sidePanelApi?.setOptions !== "function") {
       return;
