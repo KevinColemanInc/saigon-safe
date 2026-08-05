@@ -28,8 +28,6 @@ const COMMON_MAIN_TS_CONFIG_INCLUDES = [
   "src/platform/globals.d.ts",
   "src/popup/polyfills.ts",
   "src/popup/main.ts",
-  "src/platform/background.ts",
-  "src/background/main.background.ts",
   "src/autofill/content/trigger-autofill-script-injection.ts",
   "src/autofill/content/bootstrap-autofill.ts",
   "src/autofill/content/bootstrap-autofill-overlay.ts",

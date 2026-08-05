@@ -26,7 +26,6 @@ import { AddEditCipherInfo } from "@bitwarden/common/vault/types/add-edit-cipher
 import {
   AsyncActionsModule,
   ButtonModule,
-  ChipActionComponent,
   SearchModule,
   IconButtonModule,
   DialogService,
@@ -190,7 +189,6 @@ export type AddEditQueryParams = Partial<Record<keyof QueryParams, string>>;
     PopupFooterComponent,
     CipherFormModule,
     AsyncActionsModule,
-    ChipActionComponent,
     PopOutComponent,
     IconButtonModule,
   ],

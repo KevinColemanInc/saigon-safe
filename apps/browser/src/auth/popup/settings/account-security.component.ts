@@ -52,7 +52,6 @@ import {
   SelectModule,
   TypographyModule,
   ToastService,
-  SwitchComponent,
   CalloutModule,
   SpinnerComponent,
 } from "@bitwarden/components";
@@ -96,7 +95,6 @@ import { AuthExtensionRoute } from "../constants/auth-extension-route.constant";
     SelectModule,
     SessionTimeoutSettingsComponent,
     TypographyModule,
-    SwitchComponent,
     CalloutModule,
     SpinnerComponent,
   ],
