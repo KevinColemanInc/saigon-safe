@@ -50,6 +50,47 @@ export default class BrowserPopupUtils {
   }
 
   /**
+   * Identifies if the popup is in demo mode for screenshots.
+   *
+   * Accepts `demo=1` or `demo=true`.
+   *
+   * @param win - The passed window object.
+   */
+  static inDemoMode(win: Window): boolean {
+    try {
+      const demoParam = new URL(win.location.href).searchParams.get("demo");
+      return demoParam === "1" || demoParam === "true";
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Builds a popup URL for the given hash route while preserving existing popup search params.
+   *
+   * @param win - The passed window object.
+   * @param hashRoute - The hash route to navigate to, such as `/login` or `/demo-vault`.
+   * @param options - Whether demo mode should be enabled on the returned URL.
+   */
+  static buildPopupRouteUrl(
+    win: Window,
+    hashRoute: string,
+    options: { demo?: boolean } = {},
+  ): string {
+    const url = new URL(win.location.href);
+
+    if (options.demo) {
+      url.searchParams.set("demo", "1");
+    } else {
+      url.searchParams.delete("demo");
+    }
+
+    url.hash = hashRoute.startsWith("#") ? hashRoute : `#${hashRoute}`;
+
+    return url.toString();
+  }
+
+  /**
    * Check if the current popup view is open inside of the current browser tab
    * (it is possible in Chrome to open the extension in a tab)
    */

@@ -190,6 +190,21 @@ describe("ExtensionLockComponentService", () => {
     });
   });
 
+  describe("getBiometricsUnlockBtnIcon", () => {
+    it("returns no icon when the browser does not use the Touch ID label", () => {
+      expect(service.getBiometricsUnlockBtnIcon()).toBeUndefined();
+    });
+
+    it("returns the Touch ID icon on macOS", () => {
+      Object.defineProperty(window.navigator, "userAgent", {
+        configurable: true,
+        value: "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) Firefox/126.0",
+      });
+
+      expect(service.getBiometricsUnlockBtnIcon()).toBe("bwi-passkey");
+    });
+  });
+
   describe("getAvailableUnlockOptions$", () => {
     interface MockInputs {
       hasMasterPassword: boolean;

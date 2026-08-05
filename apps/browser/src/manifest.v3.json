@@ -48,10 +48,9 @@
     }
   ],
   "background": {
-    "service_worker": "background.js"
-  },
-  "__firefox__background": {
-    "scripts": [
+    "service_worker": "background.js",
+    "__firefox__service_worker": null,
+    "__firefox__scripts": [
       "background.js"
     ]
   },
@@ -68,6 +67,22 @@
     "default_path": "popup/index.html?uilocation=sidebar"
   },
   "permissions": [
+    "alarms",
+    "contextMenus",
+    "idle",
+    "scripting",
+    "storage",
+    "tabs",
+    "unlimitedStorage",
+    "webNavigation",
+    "webRequest",
+    "webRequestAuthProvider",
+    "notifications"
+  ],
+  "__chrome__permissions": [
+    "alarms",
+    "clipboardRead",
+    "clipboardWrite",
     "contextMenus",
     "idle",
     "offscreen",
@@ -81,11 +96,23 @@
     "webRequestAuthProvider",
     "notifications"
   ],
-  "__chrome__permissions": [
-    "activeTab",
+  "__edge__permissions": [
     "alarms",
-    "clipboardRead",
-    "clipboardWrite",
+    "contextMenus",
+    "idle",
+    "offscreen",
+    "scripting",
+    "sidePanel",
+    "storage",
+    "tabs",
+    "unlimitedStorage",
+    "webNavigation",
+    "webRequest",
+    "webRequestAuthProvider",
+    "notifications"
+  ],
+  "__opera__permissions": [
+    "alarms",
     "contextMenus",
     "idle",
     "offscreen",
@@ -190,8 +217,82 @@
       "matches": [
         "http://*/*",
         "https://*/*"
+      ]
+    }
+  ],
+  "__chrome__web_accessible_resources": [
+    {
+      "resources": [
+        "content/fido2-page-script.js",
+        "notification/bar.html",
+        "images/icon38.png",
+        "images/icon38_locked.png",
+        "overlay/menu-button.html",
+        "overlay/menu-list.html",
+        "overlay/menu.html",
+        "popup/fonts/*"
+      ],
+      "matches": [
+        "http://*/*",
+        "https://*/*"
       ],
       "use_dynamic_url": true
+    }
+  ],
+  "__edge__web_accessible_resources": [
+    {
+      "resources": [
+        "content/fido2-page-script.js",
+        "notification/bar.html",
+        "images/icon38.png",
+        "images/icon38_locked.png",
+        "overlay/menu-button.html",
+        "overlay/menu-list.html",
+        "overlay/menu.html",
+        "popup/fonts/*"
+      ],
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "use_dynamic_url": true
+    }
+  ],
+  "__opera__web_accessible_resources": [
+    {
+      "resources": [
+        "content/fido2-page-script.js",
+        "notification/bar.html",
+        "images/icon38.png",
+        "images/icon38_locked.png",
+        "overlay/menu-button.html",
+        "overlay/menu-list.html",
+        "overlay/menu.html",
+        "popup/fonts/*"
+      ],
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "use_dynamic_url": true
+    }
+  ],
+  "__firefox__web_accessible_resources": [
+    {
+      "resources": [
+        "content/fido2-page-script.js",
+        "notification/bar.html",
+        "images/icon38.png",
+        "images/icon38_locked.png",
+        "overlay/menu-button.html",
+        "overlay/menu-list.html",
+        "overlay/menu.html",
+        "popup/fonts/*"
+      ],
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ]
     }
   ],
   "__firefox__browser_specific_settings": {

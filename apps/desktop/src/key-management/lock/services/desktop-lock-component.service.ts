@@ -6,6 +6,7 @@ import { DeviceType } from "@bitwarden/common/enums";
 import { PinServiceAbstraction } from "@bitwarden/common/key-management/pin/pin.service.abstraction";
 import { PlatformUtilsService } from "@bitwarden/common/platform/abstractions/platform-utils.service";
 import { UserId } from "@bitwarden/common/types/guid";
+import { BitwardenIcon } from "@bitwarden/components";
 import { BiometricsService, BiometricsStatus } from "@bitwarden/key-management";
 import { LockComponentService, UnlockOptions } from "@bitwarden/key-management-ui";
 
@@ -48,6 +49,10 @@ export class DesktopLockComponentService implements LockComponentService {
       default:
         throw new Error("Unsupported platform");
     }
+  }
+
+  getBiometricsUnlockBtnIcon(): BitwardenIcon | undefined {
+    return undefined;
   }
 
   getAvailableUnlockOptions$(userId: UserId): Observable<UnlockOptions> {

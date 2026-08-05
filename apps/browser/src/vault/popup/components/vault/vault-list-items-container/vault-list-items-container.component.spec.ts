@@ -312,6 +312,40 @@ describe("VaultListItemsContainerComponent", () => {
     });
   });
 
+  describe("readOnlyMode", () => {
+    beforeEach(() => {
+      featureFlag$.next(true);
+      fixture.componentRef.setInput("readOnlyMode", true);
+      fixture.detectChanges();
+    });
+
+    it("should never allow autofill", () => {
+      fixture.componentRef.setInput("isAutofillList", true);
+      fixture.detectChanges();
+
+      expect(component.canAutofill()).toBe(false);
+    });
+
+    it("should hide launch and menu actions", () => {
+      fixture.componentRef.setInput("isAutofillList", false);
+      fixture.detectChanges();
+
+      expect(component.showLaunchButton()).toBe(false);
+      expect(component.showAutofillInMenu()).toBe(false);
+      expect(component.showViewInMenu()).toBe(false);
+    });
+
+    it("should ignore row selection", () => {
+      const autofillSpy = jest.spyOn(component, "doAutofill");
+      const viewSpy = jest.spyOn(component, "onViewCipher");
+
+      component.onCipherSelect(mockCipher);
+
+      expect(autofillSpy).not.toHaveBeenCalled();
+      expect(viewSpy).not.toHaveBeenCalled();
+    });
+  });
+
   describe("cipherItemTitleKey", () => {
     it("should return autofillTitle when canAutofill is true", () => {
       featureFlag$.next(true);

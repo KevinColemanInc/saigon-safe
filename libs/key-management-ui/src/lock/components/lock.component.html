@@ -13,6 +13,7 @@
       appAutofocus
       buttonType="primary"
       class="tw-mb-3"
+      [startIcon]="biometricUnlockBtnIcon"
       [disabled]="unlockingViaBiometrics || !biometricsAvailable"
       [loading]="unlockingViaBiometrics"
       block
@@ -21,6 +22,14 @@
     >
       <span> {{ biometricUnlockBtnText | i18n }}</span>
     </button>
+
+    <p
+      *ngIf="!biometricsAvailable && biometricUnavailabilityReason"
+      bitTypography="helper"
+      class="tw-text-center tw-text-muted tw-mb-3"
+    >
+      {{ biometricUnavailabilityReason }}
+    </p>
 
     <div class="tw-flex tw-flex-col tw-space-y-3">
       <p class="tw-text-center tw-mb-0">{{ "or" | i18n }}</p>
@@ -95,12 +104,20 @@
             bitButton
             bitFormButton
             buttonType="secondary"
+            [startIcon]="biometricUnlockBtnIcon"
             [disabled]="!biometricsAvailable"
             block
             (click)="activeUnlockOption = UnlockOption.Biometrics"
           >
             <span> {{ biometricUnlockBtnText | i18n }}</span>
           </button>
+          <p
+            *ngIf="!biometricsAvailable && biometricUnavailabilityReason"
+            bitTypography="helper"
+            class="tw-text-center tw-text-muted tw-mb-0"
+          >
+            {{ biometricUnavailabilityReason }}
+          </p>
         </ng-container>
 
         <ng-container *ngIf="unlockOptions.masterPassword.enabled">
@@ -134,6 +151,8 @@
       [(activeUnlockOption)]="activeUnlockOption"
       [unlockOptions]="unlockOptions"
       [biometricUnlockBtnText]="biometricUnlockBtnText"
+      [biometricUnlockBtnIcon]="biometricUnlockBtnIcon"
+      [biometricUnavailabilityReason]="biometricUnavailabilityReason"
       (successfulUnlock)="successfulMasterPasswordUnlock($event)"
       (prfUnlockSuccess)="onPrfUnlockSuccess($event)"
       (logOut)="logOut()"

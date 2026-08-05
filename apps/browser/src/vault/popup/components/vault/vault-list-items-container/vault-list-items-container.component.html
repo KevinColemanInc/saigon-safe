@@ -97,7 +97,7 @@
           *cdkVirtualFor="let cipher of group.ciphers"
           class="tw-group/vault-item"
           [ngClass]="{
-            'hover:tw-bg-hover-default hover:tw-cursor-pointer': showViewTextOnHover(),
+            'hover:tw-bg-hover-default hover:tw-cursor-pointer': showViewTextOnHover() && !readOnlyMode(),
           }"
         >
           <button
@@ -135,7 +135,7 @@
             <span slot="secondary">{{ CipherViewLikeUtils.subtitle(cipher) }}</span>
           </button>
 
-          <ng-container slot="end">
+          <ng-container slot="end" *ngIf="!readOnlyMode()">
             @if (showViewTextOnHover()) {
               <bit-item-action>
                 <button

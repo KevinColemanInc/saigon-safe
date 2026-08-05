@@ -234,6 +234,11 @@ export class VaultListItemsContainerComponent implements AfterViewInit {
   onRefresh = new EventEmitter<void>();
 
   /**
+   * Makes the list view-only by suppressing actions and row behavior.
+   */
+  readonly readOnlyMode = input(false, { transform: booleanAttribute });
+
+  /**
    * Flag indicating that the current tab location is blocked
    */
   readonly currentUriIsBlocked = toSignal(this.vaultPopupAutofillService.currentTabIsOnBlocklist$);
@@ -303,6 +308,10 @@ export class VaultListItemsContainerComponent implements AfterViewInit {
    * When feature flag is disabled, uses primaryActionAutofill.
    */
   readonly canAutofill = computed(() => {
+    if (this.readOnlyMode()) {
+      return false;
+    }
+
     if (this.currentUriIsBlocked()) {
       return false;
     }
@@ -331,7 +340,11 @@ export class VaultListItemsContainerComponent implements AfterViewInit {
    * Whether to show the launch button.
    */
   readonly showLaunchButton = computed(() =>
-    this.simplifiedItemActionEnabled() ? !this.isAutofillList() : !this.showAutofillButton(),
+    this.readOnlyMode()
+      ? false
+      : this.simplifiedItemActionEnabled()
+        ? !this.isAutofillList()
+        : !this.showAutofillButton(),
   );
 
   /**
@@ -340,7 +353,11 @@ export class VaultListItemsContainerComponent implements AfterViewInit {
    * Old behavior: show when not hidden by hideAutofillMenuOptions.
    */
   readonly showAutofillInMenu = computed(() =>
-    this.simplifiedItemActionEnabled() ? !this.canAutofill() : !this.hideAutofillMenuOptions(),
+    this.readOnlyMode()
+      ? false
+      : this.simplifiedItemActionEnabled()
+        ? !this.canAutofill()
+        : !this.hideAutofillMenuOptions(),
   );
 
   /**
@@ -349,7 +366,11 @@ export class VaultListItemsContainerComponent implements AfterViewInit {
    * Old behavior: show when primary action is autofill.
    */
   readonly showViewInMenu = computed(() =>
-    this.simplifiedItemActionEnabled() ? this.isAutofillList() : this.primaryActionAutofill(),
+    this.readOnlyMode()
+      ? false
+      : this.simplifiedItemActionEnabled()
+        ? this.isAutofillList()
+        : this.primaryActionAutofill(),
   );
 
   /**
@@ -401,6 +422,10 @@ export class VaultListItemsContainerComponent implements AfterViewInit {
   }
 
   onCipherSelect(cipher: PopupCipherViewLike) {
+    if (this.readOnlyMode()) {
+      return;
+    }
+
     return this.canAutofill() ? this.doAutofill(cipher) : this.onViewCipher(cipher);
   }
 

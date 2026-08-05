@@ -7,6 +7,7 @@ import { Subject, filter, switchMap, takeUntil, tap } from "rxjs";
 
 import { BitSvg } from "@bitwarden/assets/svg";
 import { I18nService } from "@bitwarden/common/platform/abstractions/i18n.service";
+import { PlatformUtilsService } from "@bitwarden/common/platform/abstractions/platform-utils.service";
 import {
   Translation,
   AnonLayoutComponent,
@@ -17,6 +18,7 @@ import { I18nPipe } from "@bitwarden/ui-common";
 
 import { CurrentAccountComponent } from "../../../auth/popup/account-switching/current-account.component";
 import { AccountSwitcherService } from "../../../auth/popup/account-switching/services/account-switcher.service";
+import BrowserPopupUtils from "../../../platform/browser/browser-popup-utils";
 import { PopOutComponent } from "../../../platform/popup/components/pop-out.component";
 import { PopupHeaderComponent } from "../../../platform/popup/layout/popup-header.component";
 import { PopupPageComponent } from "../../../platform/popup/layout/popup-page.component";
@@ -56,8 +58,10 @@ export class ExtensionAnonLayoutWrapperComponent implements OnInit, OnDestroy {
   protected showReadonlyHostname: boolean;
   protected maxWidth: "md" | "3xl";
   protected hasLoggedInAccount: boolean = false;
+  protected readonly demoModeEnabled = BrowserPopupUtils.inDemoMode(window);
   protected hideFooter: boolean;
   protected hideCardWrapper: boolean = false;
+  protected hideBackgroundIllustration: boolean = false;
 
   constructor(
     private router: Router,
@@ -65,6 +69,7 @@ export class ExtensionAnonLayoutWrapperComponent implements OnInit, OnDestroy {
     private i18nService: I18nService,
     private extensionAnonLayoutWrapperDataService: AnonLayoutWrapperDataService,
     private accountSwitcherService: AccountSwitcherService,
+    private platformUtilsService: PlatformUtilsService,
   ) {}
 
   async ngOnInit(): Promise<void> {
@@ -132,6 +137,12 @@ export class ExtensionAnonLayoutWrapperComponent implements OnInit, OnDestroy {
     if (firstChildRouteData["hideCardWrapper"] !== undefined) {
       this.hideCardWrapper = Boolean(firstChildRouteData["hideCardWrapper"]);
     }
+
+    if (firstChildRouteData["hideBackgroundIllustration"] !== undefined) {
+      this.hideBackgroundIllustration =
+        Boolean(firstChildRouteData["hideBackgroundIllustration"]) &&
+        this.shouldHideBackgroundIllustration();
+    }
   }
 
   private listenForServiceDataChanges() {
@@ -176,6 +187,11 @@ export class ExtensionAnonLayoutWrapperComponent implements OnInit, OnDestroy {
       this.hideCardWrapper = data.hideCardWrapper;
     }
 
+    if (data.hideBackgroundIllustration !== undefined) {
+      this.hideBackgroundIllustration =
+        Boolean(data.hideBackgroundIllustration) && this.shouldHideBackgroundIllustration();
+    }
+
     if (data.showAcctSwitcher !== undefined) {
       this.showAcctSwitcher = data.showAcctSwitcher;
     }
@@ -210,10 +226,15 @@ export class ExtensionAnonLayoutWrapperComponent implements OnInit, OnDestroy {
     this.maxWidth = null;
     this.hideFooter = null;
     this.hideCardWrapper = null;
+    this.hideBackgroundIllustration = null;
   }
 
   ngOnDestroy() {
     this.destroy$.next();
     this.destroy$.complete();
+  }
+
+  private shouldHideBackgroundIllustration(): boolean {
+    return this.platformUtilsService.isChromium() || this.platformUtilsService.isFirefox();
   }
 }

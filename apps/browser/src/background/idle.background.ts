@@ -26,7 +26,9 @@ export default class IdleBackground {
     private lockService: LockService,
     private logoutService: LogoutService,
   ) {
-    this.idle = chrome.idle || (browser != null ? browser.idle : null);
+    const chromeIdle = typeof chrome !== "undefined" ? chrome.idle : null;
+    const browserIdle = typeof browser !== "undefined" ? browser.idle : null;
+    this.idle = chromeIdle ?? browserIdle ?? null;
   }
 
   init() {

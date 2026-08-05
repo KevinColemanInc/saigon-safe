@@ -19,6 +19,7 @@ const presetConfig = createCjsPreset({
 module.exports = {
   ...presetConfig,
   displayName: "tools/send-ui tests",
+  testEnvironment: "../../../shared/test.environment.ts",
   setupFilesAfterEnv: ["<rootDir>/test.setup.ts"],
   moduleNameMapper: pathsToModuleNameMapper(compilerOptions?.paths || {}, {
     prefix: "<rootDir>/../../../../",

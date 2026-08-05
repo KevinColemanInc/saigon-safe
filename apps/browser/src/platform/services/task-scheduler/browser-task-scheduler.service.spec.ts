@@ -40,6 +40,8 @@ function setupGlobalBrowserMock(overrides: Partial<chrome.alarms.Alarm> = {}) {
 describe("BrowserTaskSchedulerService", () => {
   const callback = jest.fn();
   const delayInMinutes = 2;
+  const originalBrowserBuildTarget = process.env.BROWSER;
+  const originalChromeAlarms = chrome.alarms;
   let activeAlarmsMock$: BehaviorSubject<ActiveAlarm[]>;
   let logService: MockProxy<ConsoleLogService>;
   let stateProvider: MockProxy<StateProvider>;
@@ -51,6 +53,8 @@ describe("BrowserTaskSchedulerService", () => {
 
   beforeEach(() => {
     jest.useFakeTimers();
+    process.env.BROWSER = "chrome";
+    chrome.alarms = originalChromeAlarms;
     activeAlarms = [
       mock<ActiveAlarm>({
         alarmName: ScheduledTaskNames.eventUploadsInterval,
@@ -95,6 +99,12 @@ describe("BrowserTaskSchedulerService", () => {
     jest.useRealTimers();
 
     (globalThis.browser as any) = undefined;
+    chrome.alarms = originalChromeAlarms;
+    if (originalBrowserBuildTarget == null) {
+      delete process.env.BROWSER;
+    } else {
+      process.env.BROWSER = originalBrowserBuildTarget;
+    }
   });
 
   describe("setTimeout", () => {
@@ -166,6 +176,7 @@ describe("BrowserTaskSchedulerService", () => {
       });
 
       it("sets the fallback for a minimum of 1 minute if the environment not for Chrome", async () => {
+        process.env.BROWSER = "firefox";
         setupGlobalBrowserMock();
 
         browserTaskSchedulerService.setTimeout(
@@ -178,6 +189,23 @@ describe("BrowserTaskSchedulerService", () => {
           ScheduledTaskNames.loginStrategySessionTimeout,
           { delayInMinutes: 1 },
         );
+      });
+
+      it("uses Chrome alarm semantics when a Chrome build has a browser namespace", async () => {
+        setupGlobalBrowserMock();
+
+        browserTaskSchedulerService.setTimeout(
+          ScheduledTaskNames.loginStrategySessionTimeout,
+          delayInMs,
+        );
+        await flushPromises();
+
+        expect(chrome.alarms.create).toHaveBeenCalledWith(
+          ScheduledTaskNames.loginStrategySessionTimeout,
+          { delayInMinutes: 0.5 },
+          expect.any(Function),
+        );
+        expect(browser.alarms.create).not.toHaveBeenCalled();
       });
 
       it("clears the fallback alarm when the setTimeout is triggered", async () => {
@@ -215,6 +243,7 @@ describe("BrowserTaskSchedulerService", () => {
     });
 
     it("clears alarms in non-chrome environments", () => {
+      process.env.BROWSER = "firefox";
       setupGlobalBrowserMock();
 
       const timeoutSubscription = browserTaskSchedulerService.setTimeout(
@@ -424,6 +453,21 @@ describe("BrowserTaskSchedulerService", () => {
   });
 
   describe("triggering a task", () => {
+    it("sets up the onAlarm listener with the browser alarms API when chrome alarms is unavailable", () => {
+      process.env.BROWSER = "firefox";
+      const chromeAlarms = chrome.alarms;
+      chrome.alarms = undefined;
+      setupGlobalBrowserMock();
+
+      try {
+        new BrowserTaskSchedulerServiceImplementation(logService, stateProvider);
+
+        expect(browser.alarms.onAlarm.addListener).toHaveBeenCalledWith(expect.any(Function));
+      } finally {
+        chrome.alarms = chromeAlarms;
+      }
+    });
+
     it("triggers a task when an onAlarm event is triggered", () => {
       const alarm = mock<chrome.alarms.Alarm>({
         name: ScheduledTaskNames.loginStrategySessionTimeout,
@@ -432,6 +476,51 @@ describe("BrowserTaskSchedulerService", () => {
       triggerOnAlarmEvent(alarm);
 
       expect(callback).toHaveBeenCalled();
+    });
+
+    it("does not set up an onAlarm listener when the alarms API is unavailable", () => {
+      const chromeAlarms = chrome.alarms;
+      const existingBrowser = globalThis.browser;
+      chrome.alarms = undefined;
+      globalThis.browser = undefined;
+
+      try {
+        expect(() => {
+          new BrowserTaskSchedulerServiceImplementation(logService, stateProvider);
+        }).not.toThrow();
+      } finally {
+        chrome.alarms = chromeAlarms;
+        globalThis.browser = existingBrowser;
+      }
+    });
+  });
+
+  describe("when the alarms API is unavailable", () => {
+    beforeEach(() => {
+      chrome.alarms = undefined;
+      globalThis.browser = undefined;
+    });
+
+    it("falls back to a plain timeout", () => {
+      jest.spyOn(globalThis, "setTimeout");
+
+      browserTaskSchedulerService.setTimeout(
+        ScheduledTaskNames.loginStrategySessionTimeout,
+        1000,
+      );
+
+      expect(globalThis.setTimeout).toHaveBeenCalledWith(expect.any(Function), 1000);
+    });
+
+    it("falls back to a plain interval", () => {
+      jest.spyOn(globalThis, "setInterval");
+
+      browserTaskSchedulerService.setInterval(
+        ScheduledTaskNames.loginStrategySessionTimeout,
+        1000,
+      );
+
+      expect(globalThis.setInterval).toHaveBeenCalledWith(expect.any(Function), 1000);
     });
   });
 
@@ -451,6 +540,7 @@ describe("BrowserTaskSchedulerService", () => {
     });
 
     it("clears all extension alarms within a non Chrome environment", async () => {
+      process.env.BROWSER = "firefox";
       setupGlobalBrowserMock();
 
       await browserTaskSchedulerService.clearAllScheduledTasks();

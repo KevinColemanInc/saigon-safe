@@ -220,6 +220,8 @@ const loadAccountSwitcherComponent = () =>
   );
 const loadTrashComponent = () =>
   import("../vault/popup/settings/trash.component").then((m) => m.TrashComponent);
+const loadDemoVaultComponent = () =>
+  import("./components/demo-vault/demo-vault.component").then((m) => m.DemoVaultComponent);
 
 const routes: Routes = [
   {
@@ -540,6 +542,7 @@ const routes: Routes = [
           pageTitle: {
             key: "logInToBitwarden",
           },
+          hideBackgroundIllustration: true,
           elevation: 1,
           showAcctSwitcher: true,
         } satisfies RouteDataProperties & ExtensionAnonLayoutWrapperData,
@@ -552,6 +555,21 @@ const routes: Routes = [
             outlet: "environment-selector",
           },
         ],
+      },
+      {
+        path: "demo-vault",
+        data: {
+          pageIcon: VaultIcon,
+          pageTitle: "Demo vault",
+          pageSubtitle: "Read-only sample data for screenshots and product walkthroughs.",
+          showBackButton: true,
+          showAcctSwitcher: true,
+          hideCardWrapper: true,
+          hideFooter: true,
+          maxWidth: "3xl",
+          elevation: 1,
+        } satisfies RouteDataProperties & ExtensionAnonLayoutWrapperData,
+        children: [{ path: "", loadComponent: loadDemoVaultComponent }],
       },
       {
         path: AuthRoute.LoginWithPasskey,

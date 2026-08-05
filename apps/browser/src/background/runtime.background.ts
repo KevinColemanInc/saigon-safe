@@ -60,7 +60,7 @@ export default class RuntimeBackground {
       this.onInstalledReason = details.reason;
     });
 
-    if (chrome?.permissions?.onAdded) {
+    if (typeof chrome !== "undefined" && chrome.permissions?.onAdded) {
       chrome.permissions.onAdded.addListener((permissions) => {
         void this.handleSetBitwardenAsDefaultPasswordManager(permissions);
       });

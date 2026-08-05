@@ -58,6 +58,50 @@ describe("BrowserPopupUtils", () => {
     });
   });
 
+  describe("inDemoMode", () => {
+    it("should return true if the window contains demo=1", () => {
+      const win = { location: { href: "https://jest-testing.com?demo=1" } } as Window;
+
+      expect(BrowserPopupUtils.inDemoMode(win)).toBe(true);
+    });
+
+    it("should return true if the window contains demo=true", () => {
+      const win = { location: { href: "https://jest-testing.com?demo=true" } } as Window;
+
+      expect(BrowserPopupUtils.inDemoMode(win)).toBe(true);
+    });
+
+    it("should return false if demo mode is not enabled", () => {
+      const win = { location: { href: "https://jest-testing.com?demo=false" } } as Window;
+
+      expect(BrowserPopupUtils.inDemoMode(win)).toBe(false);
+    });
+  });
+
+  describe("buildPopupRouteUrl", () => {
+    it("should preserve popup search params and enable demo mode", () => {
+      const win = {
+        location: { href: "https://jest-testing.com/popup/index.html?uilocation=sidebar#/login" },
+      } as Window;
+
+      expect(BrowserPopupUtils.buildPopupRouteUrl(win, "/demo-vault", { demo: true })).toBe(
+        "https://jest-testing.com/popup/index.html?uilocation=sidebar&demo=1#/demo-vault",
+      );
+    });
+
+    it("should remove demo mode while keeping other popup search params", () => {
+      const win = {
+        location: {
+          href: "https://jest-testing.com/popup/index.html?uilocation=popup&demo=1#/account-switcher",
+        },
+      } as Window;
+
+      expect(BrowserPopupUtils.buildPopupRouteUrl(win, "/login")).toBe(
+        "https://jest-testing.com/popup/index.html?uilocation=popup#/login",
+      );
+    });
+  });
+
   describe("inSingleActionPopout", () => {
     it("should return true if the window contains the singleActionPopout query param", () => {
       const win = {

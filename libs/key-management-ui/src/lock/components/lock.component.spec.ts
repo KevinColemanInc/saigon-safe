@@ -559,11 +559,11 @@ describe("LockComponent", () => {
         } as UnlockOptions),
       );
 
-      const focusInputSoonSpy = jest.spyOn(component as any, "focusInputSoon").mockImplementation(
-        () => {
+      const focusInputSoonSpy = jest
+        .spyOn(component as any, "focusInputSoon")
+        .mockImplementation(() => {
           expect(component["loading"]).toBe(false);
-        },
-      );
+        });
 
       void component.ngOnInit();
       tick();
@@ -593,6 +593,33 @@ describe("LockComponent", () => {
       expect(component.shouldClosePopout).toBe(true);
       expect(focusInputSoonSpy).not.toHaveBeenCalled();
     }));
+
+    it("loads the Touch ID icon metadata for browser unlock buttons", fakeAsync(() => {
+      mockPlatformUtilsService.getClientType.mockReturnValue(ClientType.Browser);
+      mockLockComponentService.getBiometricsUnlockBtnText.mockReturnValue("unlockWithTouchId");
+      mockLockComponentService.getBiometricsUnlockBtnIcon.mockReturnValue("bwi-passkey");
+      mockLockComponentService.getAvailableUnlockOptions$.mockReturnValue(of(null));
+
+      void component.ngOnInit();
+      tick();
+
+      expect(component.biometricUnlockBtnText).toBe("unlockWithTouchId");
+      expect(component.biometricUnlockBtnIcon).toBe("bwi-passkey");
+    }));
+
+    it("explains locally disabled browser biometrics", () => {
+      mockPlatformUtilsService.getClientType.mockReturnValue(ClientType.Browser);
+      component.clientType = ClientType.Browser;
+      component.unlockOptions = {
+        biometrics: { enabled: false, biometricsStatus: BiometricsStatus.NotEnabledLocally },
+        pin: { enabled: false },
+        masterPassword: { enabled: true },
+        prf: { enabled: false },
+      };
+
+      expect(component.showBiometrics).toBe(true);
+      expect(component.biometricUnavailabilityReason).toBe("biometricsNotEnabledDesc");
+    });
 
     it("should set email as page subtitle when account is unlocked", async () => {
       mockKeyService.hasUserKey.mockResolvedValue(false);

@@ -1,0 +1,45 @@
+<div class="tw-flex tw-flex-col tw-gap-4">
+  <bit-callout title="Read-only demo" [icon]="null">
+    Fake data only. Nothing here is tied to a real account, and editing actions are disabled.
+  </bit-callout>
+
+  <bit-form-field class="!tw-mb-0">
+    <bit-label>Search demo items</bit-label>
+    <input
+      bitInput
+      type="text"
+      [ngModel]="searchText()"
+      (ngModelChange)="searchText.set($event)"
+      placeholder="Search by site, name, or email"
+    />
+  </bit-form-field>
+
+  @if (currentHostname(); as hostname) {
+    <p bitTypography="body2" class="tw-text-muted tw-mb-0">
+      Suggestions are tuned for {{ hostname }} when possible.
+    </p>
+  }
+
+  <app-vault-list-items-container
+    [title]="'Suggested logins'"
+    [description]="'Matches for the current site or a fallback demo set.'"
+    [ciphers]="suggestedCiphers()"
+    [readOnlyMode]="true"
+    id="demoSuggestions"
+  ></app-vault-list-items-container>
+
+  <app-vault-list-items-container
+    [title]="'Favorites'"
+    [ciphers]="favoriteCiphers()"
+    [readOnlyMode]="true"
+    id="demoFavorites"
+  ></app-vault-list-items-container>
+
+  <app-vault-list-items-container
+    [title]="'All items'"
+    [ciphers]="remainingCiphers()"
+    [readOnlyMode]="true"
+    id="demoAllItems"
+    disableSectionMargin
+  ></app-vault-list-items-container>
+</div>

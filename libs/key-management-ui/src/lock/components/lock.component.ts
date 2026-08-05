@@ -43,11 +43,13 @@ import {
   TooltipDirective,
   AsyncActionsModule,
   AnonLayoutWrapperDataService,
+  BitwardenIcon,
   ButtonModule,
   DialogService,
   FormFieldModule,
   IconButtonModule,
   ToastService,
+  TypographyModule,
 } from "@bitwarden/components";
 import {
   KeyService,
@@ -108,6 +110,7 @@ const BIOMETRIC_UNLOCK_TEMPORARY_UNAVAILABLE_STATUSES = [
     UnlockViaPrfComponent,
     MasterPasswordLockComponent,
     TooltipDirective,
+    TypographyModule,
   ],
 })
 export class LockComponent implements OnInit, OnDestroy {
@@ -138,6 +141,7 @@ export class LockComponent implements OnInit, OnDestroy {
   private invalidPinAttempts = 0;
 
   biometricUnlockBtnText?: string;
+  biometricUnlockBtnIcon?: BitwardenIcon;
 
   showPassword = false;
   private enforcedMasterPasswordOptions?: MasterPasswordPolicyOptions = undefined;
@@ -202,7 +206,7 @@ export class LockComponent implements OnInit, OnDestroy {
     if (this.clientType === ClientType.Desktop) {
       await this.desktopOnInit();
     } else if (this.clientType === ClientType.Browser) {
-      this.biometricUnlockBtnText = this.lockComponentService.getBiometricsUnlockBtnText();
+      this.setBiometricUnlockButtonUi();
       this.listenForBrowserActivityBarFocus();
     }
   }
@@ -311,7 +315,6 @@ export class LockComponent implements OnInit, OnDestroy {
     if (this.unlockOptions?.biometrics.enabled) {
       await this.handleBiometricsUnlockEnabled();
     }
-
   }
 
   private resetDataOnActiveAccountChange() {
@@ -351,7 +354,7 @@ export class LockComponent implements OnInit, OnDestroy {
   }
 
   private async handleBiometricsUnlockEnabled() {
-    this.biometricUnlockBtnText = this.lockComponentService.getBiometricsUnlockBtnText();
+    this.setBiometricUnlockButtonUi();
 
     const autoPromptBiometrics = await firstValueFrom(
       this.biometricStateService.promptAutomatically$,
@@ -390,6 +393,11 @@ export class LockComponent implements OnInit, OnDestroy {
         }
       }
     }
+  }
+
+  private setBiometricUnlockButtonUi() {
+    this.biometricUnlockBtnText = this.lockComponentService.getBiometricsUnlockBtnText();
+    this.biometricUnlockBtnIcon = this.lockComponentService.getBiometricsUnlockBtnIcon();
   }
 
   // Note: this submit method is only used for unlock methods that require a form and user input.
@@ -936,10 +944,7 @@ export class LockComponent implements OnInit, OnDestroy {
     if (this.unlockOptions == null) {
       return false;
     }
-    return (
-      this.unlockOptions.biometrics.biometricsStatus !== BiometricsStatus.PlatformUnsupported &&
-      this.unlockOptions.biometrics.biometricsStatus !== BiometricsStatus.NotEnabledLocally
-    );
+    return this.unlockOptions.biometrics.biometricsStatus !== BiometricsStatus.PlatformUnsupported;
   }
 
   get biometricUnavailabilityReason(): string {
@@ -960,10 +965,12 @@ export class LockComponent implements OnInit, OnDestroy {
           this.activeAccount?.email,
         );
       case BiometricsStatus.NotEnabledLocally:
-        return this.i18nService.t(
-          "biometricsStatusHelptextNotEnabledInDesktop",
-          this.activeAccount?.email,
-        );
+        return this.clientType === ClientType.Browser
+          ? this.i18nService.t("biometricsNotEnabledDesc")
+          : this.i18nService.t(
+              "biometricsStatusHelptextNotEnabledInDesktop",
+              this.activeAccount?.email,
+            );
       case BiometricsStatus.DesktopDisconnected:
         return this.i18nService.t("biometricsStatusHelptextDesktopDisconnected");
       default:

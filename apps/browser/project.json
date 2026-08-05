@@ -110,7 +110,7 @@
         },
         "safari": {
           "mode": "production",
-          "outputPath": "dist/apps/browser/safari",
+          "outputPath": "apps/browser/build",
           "env": {
             "BROWSER": "safari",
             "MANIFEST_VERSION": "3",
@@ -119,7 +119,7 @@
         },
         "safari-dev": {
           "mode": "development",
-          "outputPath": "dist/apps/browser/safari-dev",
+          "outputPath": "apps/browser/build",
           "env": {
             "BROWSER": "safari",
             "MANIFEST_VERSION": "3",
@@ -128,7 +128,7 @@
         },
         "safari-mv2": {
           "mode": "production",
-          "outputPath": "dist/apps/browser/safari-mv2",
+          "outputPath": "apps/browser/build",
           "env": {
             "BROWSER": "safari",
             "MANIFEST_VERSION": "2",
@@ -137,7 +137,7 @@
         },
         "safari-mv2-dev": {
           "mode": "development",
-          "outputPath": "dist/apps/browser/safari-mv2-dev",
+          "outputPath": "apps/browser/build",
           "env": {
             "BROWSER": "safari",
             "MANIFEST_VERSION": "2",
@@ -163,10 +163,10 @@
           "command": "cross-env BROWSER=firefox MANIFEST_VERSION=2 NODE_ENV=development NODE_OPTIONS=\"--max-old-space-size=8192\" webpack --watch --output-path=../../dist/apps/browser/firefox-mv2-dev"
         },
         "safari-dev": {
-          "command": "cross-env BROWSER=safari MANIFEST_VERSION=3 NODE_ENV=development NODE_OPTIONS=\"--max-old-space-size=8192\" webpack --watch --output-path=../../dist/apps/browser/safari-dev"
+          "command": "cross-env BROWSER=safari MANIFEST_VERSION=3 NODE_ENV=development NODE_OPTIONS=\"--max-old-space-size=8192\" webpack --watch --output-path=./build"
         },
         "safari-mv2-dev": {
-          "command": "cross-env BROWSER=safari MANIFEST_VERSION=2 NODE_ENV=development NODE_OPTIONS=\"--max-old-space-size=8192\" webpack --watch --output-path=../../dist/apps/browser/safari-mv2-dev"
+          "command": "cross-env BROWSER=safari MANIFEST_VERSION=2 NODE_ENV=development NODE_OPTIONS=\"--max-old-space-size=8192\" webpack --watch --output-path=./build"
         },
         "edge-dev": {
           "command": "cross-env BROWSER=edge MANIFEST_VERSION=3 NODE_ENV=development NODE_OPTIONS=\"--max-old-space-size=8192\" webpack --watch --output-path=../../dist/apps/browser/edge-dev"

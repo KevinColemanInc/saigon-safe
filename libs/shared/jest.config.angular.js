@@ -17,6 +17,7 @@ const presetConfig = createCjsPreset({
 /** @type {import('jest').Config} */
 module.exports = {
   ...presetConfig,
+  testEnvironment: path.resolve(__dirname, "test.environment.ts"),
   testMatch: ["**/+(*.)+(spec).+(ts)"],
 
   setupFiles: [path.resolve(__dirname, "polyfill-node-globals.ts")],

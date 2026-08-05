@@ -3,6 +3,7 @@ import { combineLatest, defer, switchMap, Observable } from "rxjs";
 import { UserDecryptionOptionsServiceAbstraction } from "@bitwarden/auth/common";
 import { PinServiceAbstraction } from "@bitwarden/common/key-management/pin/pin.service.abstraction";
 import { UserId } from "@bitwarden/common/types/guid";
+import { BitwardenIcon } from "@bitwarden/components";
 import {
   BiometricsService,
   BiometricsStatus,
@@ -20,7 +21,10 @@ import BrowserPopupUtils from "../../../platform/browser/browser-popup-utils";
 // FIXME (PM-22628): Popup imports are forbidden in background
 // eslint-disable-next-line no-restricted-imports
 import { BrowserRouterService } from "../../../platform/popup/services/browser-router.service";
-import { getBrowserBiometricUnlockTextKey } from "../../biometrics/browser-biometric-text";
+import {
+  browserUsesTouchIdLabel,
+  getBrowserBiometricUnlockTextKey,
+} from "../../biometrics/browser-biometric-text";
 
 export class ExtensionLockComponentService implements LockComponentService {
   constructor(
@@ -64,6 +68,10 @@ export class ExtensionLockComponentService implements LockComponentService {
 
   getBiometricsUnlockBtnText(): string {
     return getBrowserBiometricUnlockTextKey();
+  }
+
+  getBiometricsUnlockBtnIcon(): BitwardenIcon | undefined {
+    return browserUsesTouchIdLabel() ? "bwi-passkey" : undefined;
   }
 
   getAvailableUnlockOptions$(userId: UserId): Observable<UnlockOptions> {

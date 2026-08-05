@@ -151,6 +151,31 @@ describe("ScriptInjectorService", () => {
         await expect(scriptInjectorService["buildInjectionDetails"]).not.toHaveBeenCalled();
       });
 
+      it("skips injecting the script on protected browser pages", async () => {
+        jest.spyOn(BrowserApi, "getTab").mockImplementation(async () =>
+          createChromeTabMock({
+            id: tabId,
+            url: "https://chromewebstore.google.com/detail/example-extension/abcdefghijklmnop",
+          }),
+        );
+        manifestVersionSpy.mockReturnValue(3);
+
+        await scriptInjectorService.inject({
+          tabId,
+          injectDetails: {
+            file: combinedManifestVersionFile,
+            frame: 10,
+            ...sharedInjectDetails,
+          },
+        });
+
+        expect(scriptInjectorService["buildInjectionDetails"]).not.toHaveBeenCalled();
+        expect(BrowserApi.executeScriptInTab).not.toHaveBeenCalled();
+        expect(logService.warning).toHaveBeenCalledWith(
+          expect.stringContaining("protected browser page"),
+        );
+      });
+
       it("injects the script in manifest v2 when given combined injection details", async () => {
         manifestVersionSpy.mockReturnValue(2);
 

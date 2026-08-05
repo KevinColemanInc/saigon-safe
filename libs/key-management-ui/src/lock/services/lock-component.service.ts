@@ -1,6 +1,7 @@
 import { Observable } from "rxjs";
 
 import { UserId } from "@bitwarden/common/types/guid";
+import { BitwardenIcon } from "@bitwarden/components";
 import { BiometricsStatus } from "@bitwarden/key-management";
 
 // ex: type UnlockOptionValue = "masterPassword" | "pin" | "biometrics"
@@ -53,6 +54,7 @@ export abstract class LockComponentService {
   // Desktop only
   abstract isWindowVisible(): Promise<boolean>;
   abstract getBiometricsUnlockBtnText(): string;
+  abstract getBiometricsUnlockBtnIcon(): BitwardenIcon | undefined;
 
   // Multi client
   abstract getAvailableUnlockOptions$(userId: UserId): Observable<UnlockOptions | null>;

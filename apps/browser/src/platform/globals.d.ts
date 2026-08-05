@@ -123,6 +123,12 @@ interface ServiceWorkerGlobalScope {
   opera?: unknown;
 }
 
+declare namespace NodeJS {
+  interface ProcessEnv {
+    BROWSER?: "chrome" | "edge" | "firefox" | "opera" | "safari";
+  }
+}
+
 declare let opr: Opera | undefined;
 declare let opera: unknown | undefined;
 declare let safari: any;

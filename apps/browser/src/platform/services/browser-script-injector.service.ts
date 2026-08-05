@@ -17,6 +17,20 @@ import {
 
 export class BrowserScriptInjectorService extends ScriptInjectorService {
   blockedDomains: Set<string> = null;
+  private static readonly protectedPageProtocols = [
+    "about:",
+    "chrome:",
+    "chrome-extension:",
+    "chrome-untrusted:",
+    "devtools:",
+    "edge:",
+    "opera:",
+    "vivaldi:",
+  ] as const;
+  private static readonly protectedPageHosts = new Set([
+    "chrome.google.com",
+    "chromewebstore.google.com",
+  ]);
 
   constructor(
     private readonly domainSettingsService: DomainSettingsService,
@@ -54,6 +68,13 @@ export class BrowserScriptInjectorService extends ScriptInjectorService {
     if (!injectionAllowedInTab) {
       this.logService.warning(
         `${injectDetails.file} was not injected because ${tab?.url || "the tab URL"} is on the user's blocked domains list.`,
+      );
+      return;
+    }
+
+    if (tab?.url && this.isProtectedPage(tab.url)) {
+      this.logService.warning(
+        `${injectDetails.file} was not injected because ${tab.url} is a protected browser page.`,
       );
       return;
     }
@@ -129,5 +150,27 @@ export class BrowserScriptInjectorService extends ScriptInjectorService {
     }
 
     return { ...injectionDetails, allFrames: true };
+  }
+
+  private isProtectedPage(url: string): boolean {
+    const normalizedUrl = url.trim().toLowerCase();
+
+    if (
+      BrowserScriptInjectorService.protectedPageProtocols.some((protocol) =>
+        normalizedUrl.startsWith(protocol),
+      )
+    ) {
+      return true;
+    }
+
+    try {
+      const parsedUrl = new URL(normalizedUrl);
+      return (
+        BrowserScriptInjectorService.protectedPageHosts.has(parsedUrl.hostname) &&
+        parsedUrl.pathname.startsWith("/webstore")
+      );
+    } catch {
+      return false;
+    }
   }
 }

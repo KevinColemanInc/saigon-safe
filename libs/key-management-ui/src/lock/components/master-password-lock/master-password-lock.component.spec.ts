@@ -64,7 +64,9 @@ describe("MasterPasswordLockComponent", () => {
   const setupComponent = (
     unlockOptions: Partial<UnlockOptions> = {},
     biometricUnlockBtnText: string = "default",
+    biometricUnlockBtnIcon: "bwi-passkey" | undefined = undefined,
     account: Account | null = activeAccount,
+    biometricUnavailabilityReason: string = "biometrics unavailable",
   ) => {
     const defaultOptions: UnlockOptions = {
       masterPassword: { enabled: true },
@@ -79,6 +81,8 @@ describe("MasterPasswordLockComponent", () => {
     accountService.activeAccount$ = of(account);
     fixture.componentRef.setInput("unlockOptions", { ...defaultOptions, ...unlockOptions });
     fixture.componentRef.setInput("biometricUnlockBtnText", biometricUnlockBtnText);
+    fixture.componentRef.setInput("biometricUnlockBtnIcon", biometricUnlockBtnIcon);
+    fixture.componentRef.setInput("biometricUnavailabilityReason", biometricUnavailabilityReason);
     fixture.detectChanges();
 
     return {
@@ -88,13 +92,22 @@ describe("MasterPasswordLockComponent", () => {
     };
   };
 
-  const getFormElements = (form: DebugElement) => ({
-    masterPasswordInput: form.query(By.css('input[formControlName="masterPassword"]')),
-    toggleButton: form.query(By.css("button[bitPasswordInputToggle]")),
-    submitButton: form.query(By.css('button[type="submit"]')),
-    logoutButton: form.query(By.css('button[type="button"]:not([bitPasswordInputToggle])')),
-    secondaryButton: form.query(By.css('button[buttonType="secondary"]')),
-  });
+  const getFormElements = (form: DebugElement) => {
+    const actionButtons = form.queryAll(
+      By.css('button[type="button"]:not([bitPasswordInputToggle])'),
+    );
+
+    return {
+      masterPasswordInput: form.query(By.css('input[formControlName="masterPassword"]')),
+      toggleButton: form.query(By.css("button[bitPasswordInputToggle]")),
+      submitButton: form.query(By.css('button[type="submit"]')),
+      logoutButton: actionButtons[actionButtons.length - 1],
+      secondaryButton: form.query(By.css('button[buttonType="secondary"]')),
+      biometricUnavailabilityReason: form.query(
+        By.css('[data-testid="biometric-unavailability-reason"]'),
+      ),
+    };
+  };
 
   beforeEach(async () => {
     jest.clearAllMocks();
@@ -213,9 +226,9 @@ describe("MasterPasswordLockComponent", () => {
         expectHidden: true,
       },
       {
-        case: "biometrics swap button when biometrics is disabled",
+        case: "biometrics swap button when biometrics is locally disabled",
         setup: () => setupComponent({}, "swapBiometrics"),
-        expectHidden: true,
+        expectHidden: false,
       },
       {
         case: "PIN swap button when PIN is disabled",
@@ -428,6 +441,17 @@ describe("MasterPasswordLockComponent", () => {
         shouldEnable: false,
       },
       {
+        name: "biometrics swap button when biometrics is not enabled locally",
+        unlockOptions: {
+          pin: { enabled: false },
+          biometrics: { enabled: false, biometricsStatus: BiometricsStatus.NotEnabledLocally },
+        },
+        expectedText: "swapBiometrics",
+        expectedUnlockOption: UnlockOption.Biometrics,
+        shouldShow: true,
+        shouldEnable: false,
+      },
+      {
         name: "biometrics swap button when biometrics biometrics status is unsupported and enabled",
         unlockOptions: {
           pin: { enabled: false },
@@ -471,6 +495,34 @@ describe("MasterPasswordLockComponent", () => {
         }
       },
     );
+
+    it("renders the Touch ID icon when biometrics are available", () => {
+      const { secondaryButton } = setupComponent(
+        {
+          pin: { enabled: false },
+          biometrics: { enabled: true, biometricsStatus: BiometricsStatus.Available },
+        },
+        "unlockWithTouchId",
+        "bwi-passkey",
+      );
+
+      expect(secondaryButton.nativeElement.querySelector(".bwi-passkey")).not.toBeNull();
+    });
+
+    it("renders a visible reason when biometrics are unavailable", () => {
+      const { biometricUnavailabilityReason } = setupComponent(
+        {
+          pin: { enabled: false },
+          biometrics: { enabled: false, biometricsStatus: BiometricsStatus.NotEnabledLocally },
+        },
+        "unlockWithTouchId",
+        "bwi-passkey",
+      );
+
+      expect(biometricUnavailabilityReason.nativeElement.textContent).toContain(
+        "biometrics unavailable",
+      );
+    });
   });
 
   describe("submit", () => {

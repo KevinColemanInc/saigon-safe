@@ -15,6 +15,7 @@ import {
 } from "@bitwarden/common/platform/state";
 
 import { BrowserApi } from "../../browser/browser-api";
+import { isFirefoxBuildTarget } from "../../browser/browser-extension-api-helpers";
 import {
   ActiveAlarm,
   BrowserTaskSchedulerService,
@@ -42,7 +43,9 @@ export class BrowserTaskSchedulerServiceImplementation
       map((activeAlarms) => activeAlarms ?? []),
     );
 
-    this.setupOnAlarmListener();
+    if (this.hasAlarmsApi()) {
+      this.setupOnAlarmListener();
+    }
   }
 
   /**
@@ -54,6 +57,10 @@ export class BrowserTaskSchedulerServiceImplementation
    * @param delayInMs - The delay in milliseconds.
    */
   setTimeout(taskName: ScheduledTaskName, delayInMs: number): Subscription {
+    if (!this.hasAlarmsApi()) {
+      return super.setTimeout(taskName, delayInMs);
+    }
+
     let timeoutHandle: number | NodeJS.Timeout;
     this.validateRegisteredTask(taskName);
 
@@ -95,6 +102,10 @@ export class BrowserTaskSchedulerServiceImplementation
     intervalInMs: number,
     initialDelayInMs?: number,
   ): Subscription {
+    if (!this.hasAlarmsApi()) {
+      return super.setInterval(taskName, intervalInMs, initialDelayInMs);
+    }
+
     this.validateRegisteredTask(taskName);
 
     const intervalInMinutes = intervalInMs / 1000 / 60;
@@ -184,7 +195,10 @@ export class BrowserTaskSchedulerServiceImplementation
    * alarms and resetting the active alarms state.
    */
   async clearAllScheduledTasks(): Promise<void> {
-    await this.clearAllAlarms();
+    if (this.hasAlarmsApi()) {
+      await this.clearAllAlarms();
+    }
+
     await this.updateActiveAlarms([]);
   }
 
@@ -193,6 +207,10 @@ export class BrowserTaskSchedulerServiceImplementation
    * any alarms have been missed or need to be created.
    */
   async verifyAlarmsState(): Promise<void> {
+    if (!this.hasAlarmsApi()) {
+      return;
+    }
+
     const currentTime = Date.now();
     const activeAlarms = await this.getActiveAlarms();
 
@@ -283,6 +301,11 @@ export class BrowserTaskSchedulerServiceImplementation
    * @param alarmName - The name of the alarm to clear.
    */
   async clearScheduledAlarm(alarmName: string): Promise<void> {
+    if (!this.hasAlarmsApi()) {
+      await this.deleteActiveAlarm(alarmName);
+      return;
+    }
+
     const wasCleared = await this.clearAlarm(alarmName);
     if (wasCleared) {
       await this.deleteActiveAlarm(alarmName);
@@ -302,7 +325,7 @@ export class BrowserTaskSchedulerServiceImplementation
    * Sets up the on alarm listener to handle alarms.
    */
   private setupOnAlarmListener(): void {
-    BrowserApi.addListener(chrome.alarms.onAlarm, this.handleOnAlarm);
+    BrowserApi.addListener(this.getAlarmsApi().onAlarm, this.handleOnAlarm);
   }
 
   /**
@@ -350,11 +373,11 @@ export class BrowserTaskSchedulerServiceImplementation
    * @param alarmName - The name of the alarm to create.
    */
   private async clearAlarm(alarmName: string): Promise<boolean> {
-    if (this.isNonChromeEnvironment()) {
-      return browser.alarms.clear(alarmName);
+    if (this.usesFirefoxAlarmsApi()) {
+      return this.getAlarmsApi().clear(alarmName);
     }
 
-    return new Promise((resolve) => chrome.alarms.clear(alarmName, resolve));
+    return new Promise((resolve) => this.getAlarmsApi().clear(alarmName, resolve));
   }
 
   /**
@@ -362,11 +385,11 @@ export class BrowserTaskSchedulerServiceImplementation
    * that indicates when all alarms have been cleared successfully.
    */
   private clearAllAlarms(): Promise<boolean> {
-    if (this.isNonChromeEnvironment()) {
-      return browser.alarms.clearAll();
+    if (this.usesFirefoxAlarmsApi()) {
+      return this.getAlarmsApi().clearAll();
     }
 
-    return new Promise((resolve) => chrome.alarms.clearAll(resolve));
+    return new Promise((resolve) => this.getAlarmsApi().clearAll(resolve));
   }
 
   /**
@@ -379,11 +402,11 @@ export class BrowserTaskSchedulerServiceImplementation
     alarmName: string,
     createInfo: chrome.alarms.AlarmCreateInfo,
   ): Promise<void> {
-    if (this.isNonChromeEnvironment()) {
-      return browser.alarms.create(alarmName, createInfo);
+    if (this.usesFirefoxAlarmsApi()) {
+      return this.getAlarmsApi().create(alarmName, createInfo);
     }
 
-    return new Promise((resolve) => chrome.alarms.create(alarmName, createInfo, resolve));
+    return new Promise((resolve) => this.getAlarmsApi().create(alarmName, createInfo, resolve));
   }
 
   /**
@@ -392,21 +415,32 @@ export class BrowserTaskSchedulerServiceImplementation
    * @param alarmName - The name of the alarm to get.
    */
   private getAlarm(alarmName: string): Promise<chrome.alarms.Alarm> {
-    if (this.isNonChromeEnvironment()) {
-      return browser.alarms.get(alarmName);
+    if (this.usesFirefoxAlarmsApi()) {
+      return this.getAlarmsApi().get(alarmName);
     }
 
-    return new Promise((resolve) => chrome.alarms.get(alarmName, resolve));
+    return new Promise((resolve) => this.getAlarmsApi().get(alarmName, resolve));
   }
 
   /**
-   * Checks if the environment is a non-Chrome environment. This is used to determine
-   * if the browser alarms API should be used in place of the chrome alarms API. This
-   * is necessary because the `chrome` polyfill that Mozilla implements does not allow
-   * passing the callback parameter in the same way most `chrome.alarm` api calls allow.
+   * Uses Firefox's promise-based `browser.alarms` API only for Firefox builds.
+   * Chrome builds may also have a `browser` namespace from a WebExtension polyfill,
+   * so namespace availability is not enough to choose Firefox-specific behavior.
    */
-  private isNonChromeEnvironment(): boolean {
-    return typeof browser !== "undefined" && !!browser.alarms;
+  private usesFirefoxAlarmsApi(): boolean {
+    return isFirefoxBuildTarget() && typeof browser !== "undefined" && !!browser.alarms;
+  }
+
+  private hasAlarmsApi(): boolean {
+    return (typeof chrome !== "undefined" && !!chrome.alarms) || this.usesFirefoxAlarmsApi();
+  }
+
+  private getAlarmsApi(): typeof chrome.alarms {
+    if (this.usesFirefoxAlarmsApi()) {
+      return browser.alarms as typeof chrome.alarms;
+    }
+
+    return chrome.alarms;
   }
 
   /**
@@ -415,7 +449,7 @@ export class BrowserTaskSchedulerServiceImplementation
    * delay can be as low as 0.5 minutes.
    */
   private getAlarmMinDelayInMinutes(): number {
-    return this.isNonChromeEnvironment() ? 1 : 0.5;
+    return this.usesFirefoxAlarmsApi() ? 1 : 0.5;
   }
 
   /**

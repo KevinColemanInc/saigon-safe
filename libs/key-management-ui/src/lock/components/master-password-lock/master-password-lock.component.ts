@@ -26,10 +26,12 @@ import { PlatformUtilsService } from "@bitwarden/common/platform/abstractions/pl
 import { UserKey } from "@bitwarden/common/types/key";
 import {
   AsyncActionsModule,
+  BitwardenIcon,
   ButtonModule,
   FormFieldModule,
   IconButtonModule,
   ToastService,
+  TypographyModule,
 } from "@bitwarden/components";
 import { BiometricsStatus, KeyService } from "@bitwarden/key-management";
 import { LogService } from "@bitwarden/logging";
@@ -57,6 +59,7 @@ import { UnlockViaPrfComponent } from "../unlock-via-prf.component";
     AsyncActionsModule,
     IconButtonModule,
     UnlockViaPrfComponent,
+    TypographyModule,
   ],
 })
 export class MasterPasswordLockComponent implements OnInit, OnDestroy, AfterViewInit {
@@ -76,14 +79,13 @@ export class MasterPasswordLockComponent implements OnInit, OnDestroy, AfterView
 
   readonly unlockOptions = input.required<UnlockOptions>();
   readonly biometricUnlockBtnText = input.required<string>();
+  readonly biometricUnlockBtnIcon = input<BitwardenIcon | undefined>(undefined);
+  readonly biometricUnavailabilityReason = input<string>("");
   readonly showPinSwap = computed(() => this.unlockOptions().pin.enabled ?? false);
   readonly biometricsAvailable = computed(() => this.unlockOptions().biometrics.enabled ?? false);
   readonly showBiometricsSwap = computed(() => {
     const status = this.unlockOptions().biometrics.biometricsStatus;
-    return (
-      status !== BiometricsStatus.PlatformUnsupported &&
-      status !== BiometricsStatus.NotEnabledLocally
-    );
+    return status != null && status !== BiometricsStatus.PlatformUnsupported;
   });
 
   successfulUnlock = output<{ userKey: UserKey; masterPassword: string }>();

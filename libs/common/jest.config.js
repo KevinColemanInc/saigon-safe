@@ -9,7 +9,7 @@ module.exports = {
   ...sharedConfig,
   displayName: "libs/common tests",
   preset: "ts-jest",
-  testEnvironment: "jsdom",
+  testEnvironment: "../shared/test.environment.ts",
   setupFilesAfterEnv: ["<rootDir>/test.setup.ts"],
   moduleNameMapper: pathsToModuleNameMapper(compilerOptions?.paths || {}, {
     prefix: "<rootDir>/../../",

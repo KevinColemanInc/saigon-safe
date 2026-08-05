@@ -104,6 +104,8 @@ export class LoginComponent implements OnInit, OnDestroy {
   isKnownDevice = false;
   loginUiState: LoginUiState = LoginUiState.EMAIL_ENTRY;
   ssoRequired = false;
+  showDemoMode: boolean;
+  demoModeHref = "";
 
   formGroup = this.formBuilder.group(
     {
@@ -153,6 +155,10 @@ export class LoginComponent implements OnInit, OnDestroy {
     private passwordPreloginService: PasswordPreloginService,
   ) {
     this.clientType = this.platformUtilsService.getClientType();
+    this.showDemoMode =
+      this.clientType === ClientType.Browser &&
+      (this.platformUtilsService.isChromium() || this.platformUtilsService.isFirefox());
+    this.demoModeHref = this.showDemoMode ? this.buildDemoModeHref() : "";
   }
 
   async ngOnInit(): Promise<void> {
@@ -232,6 +238,13 @@ export class LoginComponent implements OnInit, OnDestroy {
           this.prefetchPasswordPreloginData();
         }
       });
+  }
+
+  private buildDemoModeHref(): string {
+    const url = new URL(window.location.href);
+    url.searchParams.set("demo", "1");
+    url.hash = "/demo-vault";
+    return url.toString();
   }
 
   private async desktopOnInit(): Promise<void> {

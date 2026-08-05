@@ -14,6 +14,9 @@
   "homepage": "https://bitwarden.com",
   "scripts": {
     "prepare": "husky",
+    "build:firefox": "npm --prefix apps/browser run build:firefox",
+    "dist:firefox": "npm --prefix apps/browser run dist:firefox",
+    "test:firefox:install": "npm --prefix apps/browser run test:firefox:install --",
     "lint": "eslint . --cache --cache-strategy content && prettier --check .",
     "lint:fix": "eslint . --cache --cache-strategy content --fix",
     "lint:clear": "rimraf .eslintcache",

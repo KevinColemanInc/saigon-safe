@@ -81,6 +81,10 @@
         <bit-icon name="bwi-provider" class="tw-mr-1"></bit-icon>
         {{ "useSingleSignOn" | i18n }}
       </button>
+
+      <a *ngIf="showDemoMode" bitButton block buttonType="secondary" [href]="demoModeHref">
+        Demo mode
+      </a>
     </div>
   </div>
 

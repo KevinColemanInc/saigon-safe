@@ -35,10 +35,12 @@ import {
 } from "@bitwarden/common/vault/utils/cipher-view-like-utils";
 
 import { runInsideAngular } from "../../../platform/browser/run-inside-angular.operator";
+import BrowserPopupUtils from "../../../platform/browser/browser-popup-utils";
 import { PopupViewCacheService } from "../../../platform/popup/view-cache/popup-view-cache.service";
 import { waitUntil } from "../../util";
 import { PopupCipherViewLike } from "../views/popup-cipher.view";
 
+import { buildDemoPopupCiphers } from "./demo-popup-ciphers";
 import { VaultPopupAutofillService } from "./vault-popup-autofill.service";
 import { MY_VAULT_ID, VaultPopupListFiltersService } from "./vault-popup-list-filters.service";
 
@@ -49,6 +51,11 @@ import { MY_VAULT_ID, VaultPopupListFiltersService } from "./vault-popup-list-fi
   providedIn: "root",
 })
 export class VaultPopupItemsService {
+  private static readonly demoAutofillFallbackCount = 4;
+
+  private readonly demoModeEnabled = BrowserPopupUtils.inDemoMode(window);
+  private readonly demoCiphers = buildDemoPopupCiphers();
+
   private cachedSearchText = inject(PopupViewCacheService).signal<string>({
     key: "vault-search-text",
     initialValue: "",
@@ -132,27 +139,30 @@ export class VaultPopupItemsService {
       shareReplay({ refCount: true, bufferSize: 1 }),
     );
 
-  private _activeCipherList$: Observable<PopupCipherViewLike[]> = this._allDecryptedCiphers$.pipe(
-    switchMap((ciphers) =>
-      combineLatest([this.organizations$, this.decryptedCollections$]).pipe(
-        map(([organizations, collections]) => {
-          const orgMap = Object.fromEntries(organizations.map((org) => [org.id, org]));
-          const collectionMap = Object.fromEntries(collections.map((col) => [col.id, col]));
-          return ciphers
-            .filter((c) => !CipherViewLikeUtils.isDeleted(c) && !CipherViewLikeUtils.isArchived(c))
-
-            .map((cipher) => {
-              (cipher as PopupCipherViewLike).collections = cipher.collectionIds?.map(
-                (colId) => collectionMap[colId as CollectionId],
-              );
-              (cipher as PopupCipherViewLike).organization =
-                orgMap[cipher.organizationId as OrganizationId];
-              return cipher;
-            });
-        }),
-      ),
-    ),
-  );
+  private _activeCipherList$: Observable<PopupCipherViewLike[]> = this.demoModeEnabled
+    ? of(this.demoCiphers)
+    : this._allDecryptedCiphers$.pipe(
+        switchMap((ciphers) =>
+          combineLatest([this.organizations$, this.decryptedCollections$]).pipe(
+            map(([organizations, collections]) => {
+              const orgMap = Object.fromEntries(organizations.map((org) => [org.id, org]));
+              const collectionMap = Object.fromEntries(collections.map((col) => [col.id, col]));
+              return ciphers
+                .filter(
+                  (c) => !CipherViewLikeUtils.isDeleted(c) && !CipherViewLikeUtils.isArchived(c),
+                )
+                .map((cipher) => {
+                  (cipher as PopupCipherViewLike).collections = cipher.collectionIds?.map(
+                    (colId) => collectionMap[colId as CollectionId],
+                  );
+                  (cipher as PopupCipherViewLike).organization =
+                    orgMap[cipher.organizationId as OrganizationId];
+                  return cipher;
+                });
+            }),
+          ),
+        ),
+      );
 
   /**
    * Observable that indicates whether there is search text present that is searchable.
@@ -164,34 +174,56 @@ export class VaultPopupItemsService {
     }),
   );
 
-  private _filteredCipherList$: Observable<PopupCipherViewLike[]> = combineLatest([
-    this._activeCipherList$,
-    this.searchText$,
-    this.vaultPopupListFiltersService.filterFunction$,
-    getUserId(this.accountService.activeAccount$),
-  ]).pipe(
-    map(
-      ([ciphers, searchText, filterFunction, userId]): [PopupCipherViewLike[], string, UserId] => [
-        filterFunction(ciphers),
-        searchText,
-        userId,
-      ],
-    ),
-    switchMap(
-      ([ciphers, searchText, userId]) =>
-        this.searchService.searchCiphers(userId, null, searchText, ciphers) as Promise<
-          PopupCipherViewLike[]
-        >,
-    ),
-    shareReplay({ refCount: true, bufferSize: 1 }),
-  );
+  private _filteredCipherList$: Observable<PopupCipherViewLike[]> = this.demoModeEnabled
+    ? combineLatest([
+        this._activeCipherList$,
+        this.searchText$,
+        this.vaultPopupListFiltersService.filterFunction$,
+      ]).pipe(
+        switchMap(async ([ciphers, searchText, filterFunction]) => {
+          const filteredCiphers = filterFunction(ciphers);
+          const searchTextIsSearchable = await this.searchService.isSearchable(searchText);
+
+          return searchTextIsSearchable
+            ? this.filterDemoCiphers(filteredCiphers, searchText)
+            : filteredCiphers;
+        }),
+        map((ciphers) => ciphers as PopupCipherViewLike[]),
+        shareReplay({ refCount: true, bufferSize: 1 }),
+      )
+    : combineLatest([
+        this._activeCipherList$,
+        this.searchText$,
+        this.vaultPopupListFiltersService.filterFunction$,
+        getUserId(this.accountService.activeAccount$),
+      ]).pipe(
+        map(
+          ([ciphers, searchText, filterFunction, userId]): [
+            PopupCipherViewLike[],
+            string,
+            UserId,
+          ] => [filterFunction(ciphers), searchText, userId],
+        ),
+        switchMap(
+          ([ciphers, searchText, userId]) =>
+            this.searchService.searchCiphers(userId, null, searchText, ciphers) as Promise<
+              PopupCipherViewLike[]
+            >,
+        ),
+        shareReplay({ refCount: true, bufferSize: 1 }),
+      );
 
   /**
    * List of ciphers that are filtered using filters and search.
    * Includes favorite ciphers and ciphers currently suggested for autofill.
-   * Ciphers are sorted by name.
+   * Ciphers are sorted by last used date, then by name.
    */
   filteredCiphers$: Observable<PopupCipherViewLike[]> = this._filteredCipherList$.pipe(
+    map((ciphers) =>
+      [...ciphers].sort(
+        this.cipherService.sortCiphersByLastUsedThenName.bind(this.cipherService),
+      ),
+    ),
     shareReplay({ refCount: false, bufferSize: 1 }),
   );
 
@@ -207,6 +239,14 @@ export class VaultPopupItemsService {
     this.vaultPopupAutofillService.currentAutofillTab$,
   ]).pipe(
     switchMap(([ciphers, otherTypes, tab]) => {
+      if (this.demoModeEnabled && (!tab || !tab.url)) {
+        return of(
+          ciphers
+            .filter((cipher) => CipherViewLikeUtils.getType(cipher) === CipherType.Login)
+            .slice(0, VaultPopupItemsService.demoAutofillFallbackCount),
+        );
+      }
+
       if (!tab || !tab.url) {
         return of([]);
       }
@@ -276,46 +316,50 @@ export class VaultPopupItemsService {
   );
 
   /** Observable that indicates when the user should see the deactivated org state */
-  showDeactivatedOrg$: Observable<boolean> = combineLatest([
-    this.vaultPopupListFiltersService.filters$.pipe(distinctUntilKeyChanged("organization")),
-    this.organizations$,
-  ]).pipe(
-    map(([filters, orgs]) => {
-      if (!filters.organization || filters.organization.id === MY_VAULT_ID) {
-        return false;
-      }
+  showDeactivatedOrg$: Observable<boolean> = this.demoModeEnabled
+    ? of(false)
+    : combineLatest([
+        this.vaultPopupListFiltersService.filters$.pipe(distinctUntilKeyChanged("organization")),
+        this.organizations$,
+      ]).pipe(
+        map(([filters, orgs]) => {
+          if (!filters.organization || filters.organization.id === MY_VAULT_ID) {
+            return false;
+          }
 
-      const org = orgs.find((o) => o.id === filters?.organization?.id);
-      return org ? !org.enabled : false;
-    }),
-  );
+          const org = orgs.find((o) => o.id === filters?.organization?.id);
+          return org ? !org.enabled : false;
+        }),
+      );
 
   /**
    * Observable that contains the list of ciphers that have been deleted.
    */
-  deletedCiphers$: Observable<PopupCipherViewLike[]> = this._allDecryptedCiphers$.pipe(
-    switchMap((ciphers) =>
-      combineLatest([this.organizations$, this.decryptedCollections$]).pipe(
-        map(([organizations, collections]) => {
-          const orgMap = Object.fromEntries(organizations.map((org) => [org.id, org]));
-          const collectionMap = Object.fromEntries(collections.map((col) => [col.id, col]));
-          return ciphers
-            .filter((c) => CipherViewLikeUtils.isDeleted(c))
-            .map(
-              (cipher) =>
-                ({
-                  ...cipher,
-                  collections: cipher.collectionIds?.map(
-                    (colId) => collectionMap[colId as CollectionId],
-                  ),
-                  organization: orgMap[cipher.organizationId as OrganizationId],
-                }) as PopupCipherViewLike,
-            );
-        }),
-      ),
-    ),
-    shareReplay({ refCount: false, bufferSize: 1 }),
-  );
+  deletedCiphers$: Observable<PopupCipherViewLike[]> = this.demoModeEnabled
+    ? of([])
+    : this._allDecryptedCiphers$.pipe(
+        switchMap((ciphers) =>
+          combineLatest([this.organizations$, this.decryptedCollections$]).pipe(
+            map(([organizations, collections]) => {
+              const orgMap = Object.fromEntries(organizations.map((org) => [org.id, org]));
+              const collectionMap = Object.fromEntries(collections.map((col) => [col.id, col]));
+              return ciphers
+                .filter((c) => CipherViewLikeUtils.isDeleted(c))
+                .map(
+                  (cipher) =>
+                    ({
+                      ...cipher,
+                      collections: cipher.collectionIds?.map(
+                        (colId) => collectionMap[colId as CollectionId],
+                      ),
+                      organization: orgMap[cipher.organizationId as OrganizationId],
+                    }) as PopupCipherViewLike,
+                );
+            }),
+          ),
+        ),
+        shareReplay({ refCount: false, bufferSize: 1 }),
+      );
 
   constructor(
     private cipherService: CipherService,
@@ -361,6 +405,23 @@ export class VaultPopupItemsService {
 
     // If types are the same, then sort by last used then name
     return this.cipherService.sortCiphersByLastUsedThenName(a, b);
+  }
+
+  private filterDemoCiphers(
+    ciphers: PopupCipherViewLike[],
+    searchText: string,
+  ): PopupCipherViewLike[] {
+    const normalizedSearch = searchText.trim().toLocaleLowerCase();
+
+    if (!normalizedSearch) {
+      return ciphers;
+    }
+
+    return ciphers.filter((cipher) =>
+      [cipher.name, CipherViewLikeUtils.subtitle(cipher), CipherViewLikeUtils.uri(cipher)]
+        .filter((value): value is string => !!value)
+        .some((value) => value.toLocaleLowerCase().includes(normalizedSearch)),
+    );
   }
 }
 

@@ -13,7 +13,7 @@ const AngularCheckPlugin = require("./webpack/angular-check");
 
 module.exports.getEnv = function getEnv(params) {
   const ENV = params.env || (process.env.ENV = process.env.NODE_ENV);
-  const manifestVersion = process.env.MANIFEST_VERSION == 3 ? 3 : 2;
+  const manifestVersion = process.env.MANIFEST_VERSION == 2 ? 2 : 3;
   const browser = process.env.BROWSER ?? "chrome";
 
   return { ENV, manifestVersion, browser };
@@ -215,6 +215,7 @@ module.exports.buildConfig = function buildConfig(params) {
     new webpack.DefinePlugin({
       "process.env": {
         ENV: JSON.stringify(ENV),
+        BROWSER: JSON.stringify(browser),
         BW_INCLUDE_CONTENT_SCRIPT_MEASUREMENTS: JSON.stringify(
           process.env.BW_INCLUDE_CONTENT_SCRIPT_MEASUREMENTS === "true",
         ),
@@ -541,7 +542,9 @@ module.exports.buildConfig = function buildConfig(params) {
       mode: ENV,
       devtool: false,
 
-      entry: params.background.entry,
+      entry: {
+        background: params.background.entry,
+      },
       target: target,
       output: {
         filename: "background.js",
@@ -597,6 +600,9 @@ module.exports.buildConfig = function buildConfig(params) {
       },
       dependencies: ["main"],
       plugins: [...requiredPlugins, new AngularCheckPlugin()],
+      performance: {
+        hints: false,
+      },
     };
 
     // Safari's desktop build process requires a background.html and vendor.js file to exist

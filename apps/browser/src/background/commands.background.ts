@@ -94,7 +94,7 @@ export default class CommandsBackground {
 
     if (this.isFirefox && typeof browser !== "undefined" && browser.commands?.onCommand) {
       browser.commands.onCommand.addListener(commandListener);
-    } else if (chrome?.commands) {
+    } else if (typeof chrome !== "undefined" && chrome.commands) {
       chrome.commands.onCommand.addListener(commandListener);
     }
   }

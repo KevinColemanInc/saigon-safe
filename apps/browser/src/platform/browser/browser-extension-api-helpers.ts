@@ -10,6 +10,10 @@ const REASON_KEY = "Reason";
 const DOM_KEY = "dom";
 const OPEN_OR_CLOSED_SHADOW_ROOT_KEY = "openOrClosedShadowRoot";
 
+const BROWSER_BUILD_TARGETS = ["chrome", "edge", "firefox", "opera", "safari"] as const;
+
+export type BrowserBuildTarget = (typeof BROWSER_BUILD_TARGETS)[number];
+
 export type ChromeSidePanelApi = {
   open?: (options: { tabId?: number; windowId?: number }) => Promise<void>;
   close?: (options: { windowId: number }) => Promise<void>;
@@ -29,6 +33,19 @@ const OFFSCREEN_REASON_FALLBACKS = {
 } as const;
 
 type OffscreenReasonName = keyof typeof OFFSCREEN_REASON_FALLBACKS;
+
+export function getBrowserBuildTarget(): BrowserBuildTarget {
+  const browser = process.env.BROWSER;
+  if (BROWSER_BUILD_TARGETS.includes(browser as BrowserBuildTarget)) {
+    return browser as BrowserBuildTarget;
+  }
+
+  return "chrome";
+}
+
+export function isFirefoxBuildTarget(): boolean {
+  return getBrowserBuildTarget() === "firefox";
+}
 
 export function getChromeSidePanelApi(): ChromeSidePanelApi | null {
   if (typeof chrome === "undefined") {

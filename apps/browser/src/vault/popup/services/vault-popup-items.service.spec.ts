@@ -1,7 +1,7 @@
 import { signal, WritableSignal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { mock } from "jest-mock-extended";
-import { BehaviorSubject, firstValueFrom, of, take, timeout } from "rxjs";
+import { BehaviorSubject, firstValueFrom, of, skip, take, timeout } from "rxjs";
 
 import { CollectionService } from "@bitwarden/admin-console/common";
 import { OrganizationService } from "@bitwarden/common/admin-console/abstractions/organization/organization.service.abstraction";
@@ -71,6 +71,32 @@ describe("VaultPopupItemsService", () => {
     isCipherRestricted: jest.fn().mockReturnValue(false),
   };
 
+  function configureTestingModule() {
+    testBed = TestBed.configureTestingModule({
+      providers: [
+        { provide: CipherService, useValue: cipherServiceMock },
+        { provide: VaultSettingsService, useValue: vaultSettingsServiceMock },
+        { provide: SearchService, useValue: searchService },
+        { provide: OrganizationService, useValue: organizationServiceMock },
+        { provide: AccountService, useValue: accountServiceMock },
+        { provide: VaultPopupListFiltersService, useValue: vaultPopupListFiltersServiceMock },
+        { provide: CollectionService, useValue: collectionService },
+        { provide: VaultPopupAutofillService, useValue: vaultAutofillServiceMock },
+        { provide: SyncService, useValue: syncServiceMock },
+        { provide: AccountService, useValue: mockAccountServiceWith("UserId" as UserId) },
+        {
+          provide: InlineMenuFieldQualificationService,
+          useValue: inlineMenuFieldQualificationServiceMock,
+        },
+        { provide: PopupViewCacheService, useValue: viewCacheService },
+        {
+          provide: RestrictedItemTypesService,
+          useValue: restrictedItemTypesService,
+        },
+      ],
+    });
+  }
+
   beforeEach(() => {
     allCiphers = cipherFactory(10);
     const cipherList = Object.values(allCiphers);
@@ -105,9 +131,28 @@ describe("VaultPopupItemsService", () => {
     searchService.searchCiphers.mockImplementation(
       async (userId, _organizationId, _query, ciphers) => ciphers!,
     );
+    searchService.isSearchable.mockImplementation(async (searchText) => searchText.length > 0);
     cipherServiceMock.filterCiphersForUrl.mockImplementation(async (ciphers) =>
       ciphers.filter((c) => ["0", "1"].includes(uuidAsString(c.id))),
     );
+    cipherServiceMock.sortCiphersByLastUsedThenName.mockImplementation((a, b) => {
+      const aLastUsed = a.localData?.lastUsedDate ?? null;
+      const bLastUsed = b.localData?.lastUsedDate ?? null;
+
+      if (aLastUsed !== null && bLastUsed !== null && aLastUsed !== bLastUsed) {
+        return bLastUsed - aLastUsed;
+      }
+
+      if (aLastUsed !== null && bLastUsed === null) {
+        return -1;
+      }
+
+      if (aLastUsed === null && bLastUsed !== null) {
+        return 1;
+      }
+
+      return a.name.localeCompare(b.name);
+    });
     vaultSettingsServiceMock.showCardsCurrentTab$ = new BehaviorSubject(false);
     vaultSettingsServiceMock.showIdentitiesCurrentTab$ = new BehaviorSubject(false);
 
@@ -154,35 +199,14 @@ describe("VaultPopupItemsService", () => {
       signal: jest.fn((options) => testSearchSignal),
     };
 
-    testBed = TestBed.configureTestingModule({
-      providers: [
-        { provide: CipherService, useValue: cipherServiceMock },
-        { provide: VaultSettingsService, useValue: vaultSettingsServiceMock },
-        { provide: SearchService, useValue: searchService },
-        { provide: OrganizationService, useValue: organizationServiceMock },
-        { provide: AccountService, useValue: accountServiceMock },
-        { provide: VaultPopupListFiltersService, useValue: vaultPopupListFiltersServiceMock },
-        { provide: CollectionService, useValue: collectionService },
-        { provide: VaultPopupAutofillService, useValue: vaultAutofillServiceMock },
-        { provide: SyncService, useValue: syncServiceMock },
-        { provide: AccountService, useValue: mockAccountServiceWith("UserId" as UserId) },
-        {
-          provide: InlineMenuFieldQualificationService,
-          useValue: inlineMenuFieldQualificationServiceMock,
-        },
-        { provide: PopupViewCacheService, useValue: viewCacheService },
-        {
-          provide: RestrictedItemTypesService,
-          useValue: restrictedItemTypesService,
-        },
-      ],
-    });
+    configureTestingModule();
 
     service = testBed.inject(VaultPopupItemsService);
   });
 
   afterEach(() => {
     jest.clearAllMocks();
+    window.history.pushState({}, "", "/");
   });
 
   it("should be created", () => {
@@ -318,6 +342,29 @@ describe("VaultPopupItemsService", () => {
   });
 
   describe("filteredCiphers$", () => {
+    it("should return ciphers sorted by last used date, then by name", (done) => {
+      const cipherList = Object.values(allCiphers);
+      cipherList[0].localData = { lastUsedDate: 100 };
+      cipherList[1].localData = { lastUsedDate: 300 };
+      cipherList[2].localData = { lastUsedDate: 200 };
+
+      service.filteredCiphers$.subscribe((ciphers) => {
+        expect(ciphers.map((cipher) => cipher.name)).toEqual([
+          "SecureNote 1",
+          "Card 2",
+          "Login 0",
+          "Card 6",
+          "Identity 3",
+          "Identity 7",
+          "Login 4",
+          "Login 8",
+          "SecureNote 5",
+          "SecureNote 9",
+        ]);
+        done();
+      });
+    });
+
     it("should filter filteredCipher$ down to search term", (done) => {
       const cipherList = Object.values(allCiphers);
       const searchText = "Login";
@@ -503,6 +550,37 @@ describe("VaultPopupItemsService", () => {
     });
 
     service.applyFilter("test search");
+  });
+
+  describe("demo mode", () => {
+    beforeEach(() => {
+      window.history.pushState({}, "", "/popup/index.html?demo=1#/tabs/vault");
+      TestBed.resetTestingModule();
+      configureTestingModule();
+      service = TestBed.inject(VaultPopupItemsService);
+    });
+
+    it("returns realistic fake site logins for screenshots", async () => {
+      const ciphers = await firstValueFrom(service.filteredCiphers$.pipe(take(1)));
+
+      expect(ciphers.length).toBeGreaterThan(5);
+      expect(ciphers[0].name).toBe("Google Workspace");
+      expect(CipherViewLikeUtils.subtitle(ciphers[0])).toBe("mila.thorne@northstarstudio.com");
+    });
+
+    it("filters demo ciphers by site name and fake email address", async () => {
+      service.applyFilter("github");
+      const githubResults = await firstValueFrom(service.filteredCiphers$.pipe(take(1)));
+
+      expect(githubResults).toHaveLength(1);
+      expect(githubResults[0].name).toBe("GitHub");
+
+      service.applyFilter("maplefield");
+      const amazonResults = await firstValueFrom(service.filteredCiphers$.pipe(skip(1), take(1)));
+
+      expect(amazonResults).toHaveLength(1);
+      expect(amazonResults[0].name).toBe("Amazon");
+    });
   });
 });
 
