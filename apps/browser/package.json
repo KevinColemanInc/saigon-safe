@@ -1,6 +1,6 @@
 {
   "name": "@bitwarden/browser",
-  "version": "2026.6.5",
+  "version": "2026.7.0",
   "scripts": {
     "build": "npm run build:chrome",
     "build:chrome": "cross-env BROWSER=chrome MANIFEST_VERSION=3 NODE_OPTIONS=\"--max-old-space-size=8192\" webpack",
@@ -22,7 +22,13 @@
     "build:prod:firefox": "cross-env NODE_ENV=production npm run build:firefox",
     "build:prod:opera": "cross-env NODE_ENV=production npm run build:opera",
     "build:prod:safari": "cross-env NODE_ENV=production npm run build:safari",
+    "build:bit:prod:safari": "cross-env NODE_ENV=production npm run build:bit:safari",
+    "build:beta:chrome": "cross-env CHANNEL=beta npm run build:prod:chrome",
+    "build:bit:beta:chrome": "cross-env CHANNEL=beta npm run build:bit:prod:chrome",
     "dist:chrome": "npm run build:prod:chrome && mkdir -p dist && ./scripts/compress.sh dist-chrome.zip",
+    "dist:bit:chrome": "npm run build:bit:prod:chrome && mkdir -p dist && ./scripts/compress.sh bit-dist-chrome.zip",
+    "dist:beta:chrome": "npm run build:beta:chrome && mkdir -p dist && ./scripts/compress.sh dist-chrome.zip",
+    "dist:bit:beta:chrome": "npm run build:bit:beta:chrome && mkdir -p dist && ./scripts/compress.sh bit-dist-chrome.zip",
     "dist:edge": "npm run build:prod:edge && mkdir -p dist && ./scripts/compress.sh dist-edge.zip",
     "dist:firefox": "./scripts/dist-firefox-release.sh",
     "dist:firefox:amo": "./scripts/package-firefox-amo.sh",

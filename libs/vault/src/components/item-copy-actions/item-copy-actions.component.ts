@@ -79,28 +79,31 @@ export class VaultItemCopyActionsComponent {
 
   get singleCopyableBankAccount() {
     const bankAccountItems: CipherItem[] = [
+      { key: "nameOnAccount", field: "nameOnAccount" },
       { key: "accountNumber", field: "accountNumber" },
       { key: "bankRoutingNumber", field: "routingNumber" },
+      { key: "branchNumber", field: "branchNumber" },
       { key: "pin", field: "pin" },
       { key: "iban", field: "iban" },
+      { key: "swiftCode", field: "swiftCode" },
     ];
     return this.findSingleCopyableItem(this.cipher(), bankAccountItems);
   }
 
   get singleCopyableDriversLicense() {
     const driversLicenseItems: CipherItem[] = [
-      { key: "firstName", field: "firstName" },
-      { key: "middleName", field: "middleName" },
-      { key: "lastName", field: "lastName" },
+      { key: "firstName", field: "firstNameLicense" },
+      { key: "middleName", field: "middleNameLicense" },
+      { key: "lastName", field: "lastNameLicense" },
       { key: "licenseNumber", field: "licenseNumber" },
     ];
     return this.findSingleCopyableItem(this.cipher(), driversLicenseItems);
   }
 
-  get singleCopyablePassport() {
+  get singleCopyablePassport(): CipherItem | null {
     const passportItems: CipherItem[] = [
-      { key: "firstName", field: "givenName" },
-      { key: "lastName", field: "surname" },
+      { key: "givenName", field: "givenName" },
+      { key: "surname", field: "surname" },
       { key: "passportNumber", field: "passportNumber" },
       { key: "nationalIdentificationNumber", field: "nationalIdentificationNumber" },
     ];
@@ -206,6 +209,25 @@ export class VaultItemCopyActionsComponent {
     return getVisibleNotes(cipher.notes).length > 0 ? 1 : 0;
   }
 
+  /** Sets the number of populated passport values for the cipher */
+  private getNumberOfPassportValues(cipher: CipherViewLike) {
+    if (CipherViewLikeUtils.isCipherListView(cipher)) {
+      const copyablePassportFields: CopyableCipherFields[] = [
+        "PassportGivenName",
+        "PassportSurname",
+        "PassportPassportNumber",
+        "PassportNationalIdentificationNumber",
+      ];
+      return cipher.copyableFields.filter((field) => copyablePassportFields.includes(field)).length;
+    }
+    return [
+      cipher.passport?.givenName,
+      cipher.passport?.surname,
+      cipher.passport?.passportNumber,
+      cipher.passport?.nationalIdentificationNumber,
+    ].filter(Boolean).length;
+  }
+
   /** Sets the number of populated SSH key values for the cipher */
   private getNumberOfSshKeyValues(cipher: CipherViewLike) {
     if (CipherViewLikeUtils.isCipherListView(cipher)) {
@@ -217,11 +239,17 @@ export class VaultItemCopyActionsComponent {
     ).length;
   }
 
+  /** Sets the number of populated bank account values for the cipher */
   private getNumberOfBankAccountValues(cipher: CipherViewLike) {
     if (CipherViewLikeUtils.isCipherListView(cipher)) {
       const copyableBankAccountFields: CopyableCipherFields[] = [
+        "BankAccountNameOnAccount",
         "BankAccountAccountNumber",
         "BankAccountRoutingNumber",
+        "BankAccountBranchNumber",
+        "BankAccountPin",
+        "BankAccountIban",
+        "BankAccountSwift",
       ];
 
       return cipher.copyableFields.filter((field) => copyableBankAccountFields.includes(field))
@@ -229,44 +257,35 @@ export class VaultItemCopyActionsComponent {
     }
 
     return [
+      cipher.bankAccount.nameOnAccount,
       cipher.bankAccount.accountNumber,
       cipher.bankAccount.routingNumber,
+      cipher.bankAccount.branchNumber,
       cipher.bankAccount.pin,
       cipher.bankAccount.iban,
+      cipher.bankAccount.swiftCode,
     ].filter(Boolean).length;
   }
 
+  /** Sets the number of populated drivers license values for the cipher */
   private getNumberOfDriversLicenseValues(cipher: CipherViewLike) {
     if (CipherViewLikeUtils.isCipherListView(cipher)) {
       const copyableDriversLicenseFields: CopyableCipherFields[] = [
+        "DriversLicenseFirstName",
+        "DriversLicenseMiddleName",
+        "DriversLicenseLastName",
         "DriversLicenseLicenseNumber",
       ];
 
-      return cipher.copyableFields.filter((field) =>
-        copyableDriversLicenseFields.includes(field),
-      ).length;
+      return cipher.copyableFields.filter((field) => copyableDriversLicenseFields.includes(field))
+        .length;
     }
 
     return [
-      cipher.driversLicense.firstName,
-      cipher.driversLicense.middleName,
-      cipher.driversLicense.lastName,
-      cipher.driversLicense.licenseNumber,
-    ].filter(Boolean).length;
-  }
-
-  private getNumberOfPassportValues(cipher: CipherViewLike) {
-    if (CipherViewLikeUtils.isCipherListView(cipher)) {
-      const copyablePassportFields: CopyableCipherFields[] = ["PassportPassportNumber"];
-
-      return cipher.copyableFields.filter((field) => copyablePassportFields.includes(field)).length;
-    }
-
-    return [
-      cipher.passport.givenName,
-      cipher.passport.surname,
-      cipher.passport.passportNumber,
-      cipher.passport.nationalIdentificationNumber,
+      cipher.driversLicense?.firstName,
+      cipher.driversLicense?.middleName,
+      cipher.driversLicense?.lastName,
+      cipher.driversLicense?.licenseNumber,
     ].filter(Boolean).length;
   }
 }

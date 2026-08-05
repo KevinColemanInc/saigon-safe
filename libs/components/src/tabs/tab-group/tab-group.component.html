@@ -47,6 +47,27 @@
         ></ng-container>
       </button>
     }
+    <!--
+      The More button sits inside the overflow list so it lands immediately after
+      the last visible tab in the flex flow. The list hides the trigger via the
+      `hidden` property when there's nothing to surface, which also takes it out
+      of focus and the accessibility tree.
+    -->
+    <button
+      #moreButton
+      bitTabListItem
+      bitOverflowTrigger
+      type="button"
+      class="tw-shrink-0"
+      tabindex="-1"
+      [bitMenuTriggerFor]="overFlowTabsMenu"
+    >
+      <span [class]="tabLabelContentClasses">
+        {{ "more" | i18n }}
+        <bit-berry [value]="ovf.overflow().length"></bit-berry>
+        <bit-icon name="bwi-angle-down" class="tw-text-base" />
+      </span>
+    </button>
   </div>
   <!--
     The More button lives outside the bitOverflowList so the directive only manages
@@ -86,7 +107,7 @@
   }
 </div>
 
-<bit-menu #overFlowTabsMenu>
+<bit-menu #overFlowTabsMenu (closed)="onOverflowMenuClosed()">
   @for (i of ovf.overflow(); track i) {
     @let tab = tabs()[i];
     <button bitMenuItem type="button" [disabled]="tab.disabled()" (click)="selectTab(i)">

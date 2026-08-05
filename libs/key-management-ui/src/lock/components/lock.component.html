@@ -40,7 +40,7 @@
           bitButton
           buttonType="secondary"
           block
-          (click)="activeUnlockOption = UnlockOption.Pin"
+          (click)="swapUnlockOption(UnlockOption.Pin)"
         >
           {{ "unlockWithPin" | i18n }}
         </button>
@@ -52,7 +52,7 @@
           bitButton
           buttonType="secondary"
           block
-          (click)="activeUnlockOption = UnlockOption.MasterPassword"
+          (click)="swapUnlockOption(UnlockOption.MasterPassword)"
         >
           {{ "unlockWithMasterPassword" | i18n }}
         </button>
@@ -107,7 +107,7 @@
             [startIcon]="biometricUnlockBtnIcon"
             [disabled]="!biometricsAvailable"
             block
-            (click)="activeUnlockOption = UnlockOption.Biometrics"
+            (click)="swapUnlockOption(UnlockOption.Biometrics)"
           >
             <span> {{ biometricUnlockBtnText | i18n }}</span>
           </button>
@@ -127,7 +127,7 @@
             bitFormButton
             buttonType="secondary"
             block
-            (click)="activeUnlockOption = UnlockOption.MasterPassword"
+            (click)="swapUnlockOption(UnlockOption.MasterPassword)"
           >
             {{ "unlockWithMasterPassword" | i18n }}
           </button>
@@ -148,12 +148,13 @@
   <!-- MP Unlock -->
   @if (unlockOptions.masterPassword.enabled && activeUnlockOption === UnlockOption.MasterPassword) {
     <bit-master-password-lock
-      [(activeUnlockOption)]="activeUnlockOption"
       [unlockOptions]="unlockOptions"
       [biometricUnlockBtnText]="biometricUnlockBtnText"
       [biometricUnlockBtnIcon]="biometricUnlockBtnIcon"
       [biometricUnavailabilityReason]="biometricUnavailabilityReason"
       (successfulUnlock)="successfulMasterPasswordUnlock($event)"
+      (swapToBiometrics)="swapUnlockOption(UnlockOption.Biometrics)"
+      (swapToPin)="swapUnlockOption(UnlockOption.Pin)"
       (prfUnlockSuccess)="onPrfUnlockSuccess($event)"
       (logOut)="logOut()"
     ></bit-master-password-lock>

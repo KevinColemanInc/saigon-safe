@@ -1,5 +1,9 @@
 {
   "devFlags": {
-    "skipWelcomeOnInstall": true
+    "managedEnvironment": {
+      "base": "https://localhost:8080"
+    },
+    "skipWelcomeOnInstall": true,
+    "configRetrievalIntervalMs": 5000
   }
 }

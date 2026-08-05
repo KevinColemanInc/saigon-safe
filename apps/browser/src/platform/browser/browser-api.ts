@@ -16,6 +16,7 @@ import {
   browserExtensionApiKeys,
   getChromeSidePanelApi,
 } from "./browser-extension-api-helpers";
+import { ExtensionInstallType } from "./extension-install-type";
 
 export class BrowserApi {
   static isWebExtensionsApi: boolean = typeof browser !== "undefined";
@@ -23,6 +24,7 @@ export class BrowserApi {
   static isChromeApi: boolean = !BrowserApi.isSafariApi && typeof chrome !== "undefined";
   static isFirefoxOnAndroid: boolean =
     navigator.userAgent.indexOf("Firefox/") !== -1 && navigator.userAgent.indexOf("Android") !== -1;
+  static isFirefox: boolean = navigator.userAgent.indexOf("Firefox/") !== -1;
 
   static get manifestVersion() {
     return chrome.runtime.getManifest().manifest_version;
@@ -38,20 +40,42 @@ export class BrowserApi {
   }
 
   /**
+   * Returns how this extension was installed on the current browser. Use
+   * {@link ExtensionInstallType.Admin} to detect enterprise-policy installs and
+   * {@link ExtensionInstallType.Sideload} to detect extensions installed by other software
+   * on the machine.
+   *
+   * `management.getSelf()` is the only `chrome.management` method that does
+   * not require the "management" manifest permission.
+   */
+  static async getInstallType(): Promise<ExtensionInstallType> {
+    try {
+      if (BrowserApi.isWebExtensionsApi) {
+        const info = await browser.management.getSelf();
+        return (info?.installType as ExtensionInstallType) ?? ExtensionInstallType.Unknown;
+      } else if (BrowserApi.isChromeApi) {
+        const info = await chrome.management.getSelf();
+        return (info?.installType as ExtensionInstallType) ?? ExtensionInstallType.Unknown;
+      }
+    } catch {
+      // management API not available on this browser (e.g. older Safari)
+    }
+    return ExtensionInstallType.Unknown;
+  }
+
+  /**
    * Returns `true` if the message sender appears to originate from within this extension.
    *
    * Returns `false` when:
-   * - `sender` is absent or has neither an `origin` nor a parseable `url` property
+   * - `sender` is absent or has no `origin` property
    * - The extension's own URL cannot be determined at runtime
    * - The sender's origin does not match the extension's origin (compared by scheme, host, and port;
    *   senders without a host such as `file:` or `data:` URLs are always rejected)
    * - The message comes from a sub-frame rather than the top-level frame
    *
-   * Note: this is a best-effort check that relies on the browser correctly populating `sender.origin`
-   * or `sender.url`.
+   * Note: this is a best-effort check that relies on the browser correctly populating `sender.origin`.
    *
-   * @param sender - The message sender to validate. `undefined` or a sender without `origin` or
-   * `url` returns `false`.
+   * @param sender - The message sender to validate. `undefined` or a sender without `origin` returns `false`.
    * @param logger - Optional logger; rejections are reported at `warning` level, acceptance at `info`.
    * @returns `true` if the sender appears to be internal to the extension; `false` otherwise.
    */
@@ -59,17 +83,7 @@ export class BrowserApi {
     sender: chrome.runtime.MessageSender | undefined,
     logger?: LogService,
   ): boolean {
-    let senderOrigin = sender?.origin ?? null;
-    if (senderOrigin == null && sender?.url != null) {
-      try {
-        senderOrigin = new URL(sender.url).origin;
-      } catch {
-        logger?.warning("[BrowserApi] Message sender URL is invalid");
-        return false;
-      }
-    }
-
-    if (!senderOrigin) {
+    if (!sender?.origin) {
       logger?.warning("[BrowserApi] Message sender has no origin");
       return false;
     }
@@ -81,9 +95,9 @@ export class BrowserApi {
       return false;
     }
 
-    if (!urlOriginsMatch(extensionUrl, senderOrigin)) {
+    if (!urlOriginsMatch(extensionUrl, sender.origin)) {
       logger?.warning(
-        `[BrowserApi] Message sender origin (${senderOrigin}) does not match extension URL (${extensionUrl})`,
+        `[BrowserApi] Message sender origin (${sender.origin}) does not match extension URL (${extensionUrl})`,
       );
       return false;
     }
@@ -224,6 +238,9 @@ export class BrowserApi {
       case DeviceType.VivaldiExtension:
       case DeviceType.VivaldiBrowser:
         return BrowserClientVendors.Vivaldi;
+      case DeviceType.FirefoxExtension:
+      case DeviceType.FirefoxBrowser:
+        return BrowserClientVendors.Firefox;
       default:
         return BrowserClientVendors.Unknown;
     }
@@ -481,10 +498,10 @@ export class BrowserApi {
   }
 
   /**
-   * Returns true if the main extension view is currently open.
+   * Returns true if the vault popup is currently open.
    *
-   * Uses `chrome.runtime.getContexts()` on MV3 and falls back to
-   * `chrome.extension.getViews()` for MV2 and Safari.
+   * Uses `chrome.runtime.getContexts()` on MV3 (Chrome/Edge),
+   * and falls back to `chrome.extension.getViews()` for MV2 (Firefox) and Safari.
    */
   static async isPopupOpen(): Promise<boolean> {
     if (
@@ -492,17 +509,39 @@ export class BrowserApi {
       BrowserApi.isManifestVersion(3)
     ) {
       const contexts = await chrome.runtime.getContexts({});
+      return contexts.some((context) => context.contextType === "POPUP");
+    }
+
+    // MV2/Safari — background page can use getExtensionViews
+    return BrowserApi.getExtensionViews({ type: "popup" }).length > 0;
+  }
+
+  /**
+   * Returns true if the toolbar popup or any popout window is currently open.
+   *
+   * Used to gate `chrome.runtime.reload()` so it doesn't fire while a popout is mid-teardown.
+   * Popouts are classified as `TAB` contexts (not `POPUP`) by `chrome.runtime.getContexts`,
+   * so they're identified by `uilocation=popout` in their documentUrl.
+   */
+  static async isAnyPopupOrPopoutOpen(): Promise<boolean> {
+    if (
+      typeof (chrome.runtime as any).getContexts === "function" &&
+      BrowserApi.isManifestVersion(3)
+    ) {
+      const contexts = await chrome.runtime.getContexts({});
       return contexts.some(
-        (context) => context.contextType === "POPUP" || context.contextType === "SIDE_PANEL",
+        (context) =>
+          context.contextType === "POPUP" ||
+          (context.contextType === "TAB" && context.documentUrl?.includes("uilocation=popout")),
       );
     }
 
+    // MV2/Safari — background page can use getExtensionViews
     if (BrowserApi.getExtensionViews({ type: "popup" }).length > 0) {
       return true;
     }
-
-    return BrowserApi.getExtensionViews({ type: "tab" }).some((view) =>
-      view.location.href.includes("uilocation=sidebar"),
+    return BrowserApi.getExtensionViews({ type: "tab" }).some((v) =>
+      v.location.href.includes("uilocation=popout"),
     );
   }
 
@@ -681,15 +720,12 @@ export class BrowserApi {
     return getChromeSidePanelApi() != null;
   }
 
-  /**
-   * Returns the side panel API when it is supported by the current browser.
-   */
   static getSidePanelApi() {
     return getChromeSidePanelApi();
   }
 
   /**
-   * Opens the extension's side panel.
+   * Opens the extension's side panel for a specific tab.
    * Must be called in response to a user gesture (context menu click qualifies).
    */
   static async openSidePanel(options: { tabId?: number; windowId?: number }): Promise<void> {
@@ -717,9 +753,6 @@ export class BrowserApi {
     await sidePanelApi[browserExtensionApiKeys.setOptions](options);
   }
 
-  /**
-   * Closes the extension's side panel for a specific window when supported.
-   */
   static async closeSidePanel(options: { windowId: number }): Promise<void> {
     const sidePanelApi = BrowserApi.getSidePanelApi();
     if (typeof sidePanelApi?.close !== "function") {
@@ -895,7 +928,7 @@ export class BrowserApi {
         target,
         files: details.file ? [details.file] : null,
         injectImmediately: details.runAt === "document_start",
-        world: scriptingApiDetails?.world || ("ISOLATED" as chrome.scripting.ExecutionWorld),
+        world: scriptingApiDetails?.world || chrome.scripting.ExecutionWorld.ISOLATED,
       });
     }
 
@@ -903,6 +936,30 @@ export class BrowserApi {
       chrome.tabs.executeScript(tabId, details, (result) => {
         resolve(result);
       });
+    });
+  }
+
+  /**
+   * Executes a self-contained function in the given tab and returns its result from the top frame.
+   * The function is serialized for injection, so it must not close over outer-scope variables.
+   *
+   * @param tabId - The id of the tab to execute the function in.
+   * @param func - The function to inject.
+   */
+  static async executeFunctionInTab<R>(tabId: number, func: () => R): Promise<R | undefined> {
+    if (BrowserApi.isManifestVersion(3)) {
+      const results = await chrome.scripting.executeScript({
+        target: { tabId },
+        func,
+      });
+      return results?.[0]?.result as R | undefined;
+    }
+
+    // MV2 has no `func` parameter, so serialize the function source and inject it as code.
+    return new Promise((resolve) => {
+      chrome.tabs.executeScript(tabId, { code: `(${func.toString()})()` }, (results) =>
+        resolve(results?.[0] as R | undefined),
+      );
     });
   }
 
@@ -917,6 +974,16 @@ export class BrowserApi {
     const checkOverrideStatus = (details: chrome.types.ChromeSettingGetResult<boolean>) =>
       details.levelOfControl === "controlled_by_this_extension" && !details.value;
 
+    const passwordSavingOverridden: boolean = await new Promise((resolve) =>
+      chrome.privacy.services.passwordSavingEnabled.get({}, (details) =>
+        resolve(checkOverrideStatus(details)),
+      ),
+    );
+
+    if (BrowserApi.isFirefox) {
+      return passwordSavingOverridden;
+    }
+
     const autofillAddressOverridden: boolean = await new Promise((resolve) =>
       chrome.privacy.services.autofillAddressEnabled.get({}, (details) =>
         resolve(checkOverrideStatus(details)),
@@ -925,12 +992,6 @@ export class BrowserApi {
 
     const autofillCreditCardOverridden: boolean = await new Promise((resolve) =>
       chrome.privacy.services.autofillCreditCardEnabled.get({}, (details) =>
-        resolve(checkOverrideStatus(details)),
-      ),
-    );
-
-    const passwordSavingOverridden: boolean = await new Promise((resolve) =>
-      chrome.privacy.services.passwordSavingEnabled.get({}, (details) =>
         resolve(checkOverrideStatus(details)),
       ),
     );
@@ -944,6 +1005,16 @@ export class BrowserApi {
    * @param value - Determines whether to enable or disable the autofill settings.
    */
   static async updateDefaultBrowserAutofillSettings(value: boolean) {
+    if (BrowserApi.isFirefox) {
+      if (BrowserApi.isWebExtensionsApi) {
+        await browser.privacy?.services?.passwordSavingEnabled?.set({ value });
+      } else {
+        await chrome.privacy.services.passwordSavingEnabled.set({ value });
+      }
+
+      return;
+    }
+
     await chrome.privacy.services.autofillAddressEnabled.set({ value });
     await chrome.privacy.services.autofillCreditCardEnabled.set({ value });
     await chrome.privacy.services.passwordSavingEnabled.set({ value });

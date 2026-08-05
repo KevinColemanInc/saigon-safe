@@ -20,7 +20,31 @@ export class WebVaultExtensionPromptService {
    * Conditionally prompts the user to install the web extension
    */
   async conditionallyPromptUserForExtension(userId: UserId) {
-    return false;
+    // Extension check takes time, trigger it early
+    const hasExtensionInstalled = firstValueFrom(
+      this.webBrowserInteractionService.extensionInstalled$,
+    );
+
+    const hasDismissedExtensionPrompt = await firstValueFrom(
+      this.getDialogDismissedState(userId).state$.pipe(map((dismissed) => dismissed ?? false)),
+    );
+    if (hasDismissedExtensionPrompt) {
+      return false;
+    }
+
+    const profileIsWithinThresholds = await this.profileIsWithinThresholds();
+    if (!profileIsWithinThresholds) {
+      return false;
+    }
+
+    if (await hasExtensionInstalled) {
+      return false;
+    }
+
+    const dialogRef = WebVaultExtensionPromptDialogComponent.open(this.dialogService);
+    await firstValueFrom(dialogRef.closed);
+
+    return true;
   }
 
   /** Returns the SingleUserState for the dialog dismissed state */

@@ -11,6 +11,7 @@
     >
       <a
         *ngFor="let product of products.bento"
+        bitMenuClose
         [routerLink]="product.appRoute"
         [ngClass]="
           product.isActive
@@ -29,6 +30,38 @@
           >{{ product.name }}</span
         >
       </a>
+    </section>
+
+    <!-- Other options -->
+    <section
+      *ngIf="products.other.length > 0"
+      class="tw-mt-4 tw-flex tw-w-full tw-flex-col tw-gap-2 tw-border-0 tw-border-t tw-border-solid tw-border-t-secondary-100 tw-p-2 tw-pb-0"
+    >
+      <span class="tw-mb-1 tw-text-xs tw-text-muted">{{ "moreFromBitwarden" | i18n }}</span>
+      <span *ngFor="let product of products.other">
+        <!-- <a> for when the marketing route is internal, it needs to use [routerLink] instead of [href] like the external <a> uses. -->
+        <a
+          *ngIf="!product.marketingRoute.external"
+          bitLink
+          bitMenuClose
+          [routerLink]="product.marketingRoute.route"
+          [startIcon]="product.icon"
+        >
+          {{ product.name }}
+        </a>
+        <!-- <a> for when the marketing route is external -->
+        <a
+          *ngIf="product.marketingRoute.external"
+          bitLink
+          bitMenuClose
+          [href]="product.marketingRoute.route"
+          target="_blank"
+          rel="noreferrer"
+          [startIcon]="product.icon"
+        >
+          {{ product.name }}
+        </a>
+      </span>
     </section>
   </div>
 </bit-menu>

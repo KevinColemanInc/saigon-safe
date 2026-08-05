@@ -19,6 +19,7 @@ import {
   AutofillOverlayVisibility,
   AutofillTargetingRuleTypes,
   CardExpiryDateDelimiters,
+  FormPurposeCategories,
 } from "@bitwarden/common/autofill/constants";
 import { AutofillSettingsServiceAbstraction } from "@bitwarden/common/autofill/services/autofill-settings.service";
 import { DomainSettingsService } from "@bitwarden/common/autofill/services/domain-settings.service";
@@ -32,7 +33,6 @@ import {
   UriMatchStrategy,
 } from "@bitwarden/common/models/domain/domain-service";
 import { AnimationControlService } from "@bitwarden/common/platform/abstractions/animation-control.service";
-import { ConfigService } from "@bitwarden/common/platform/abstractions/config/config.service";
 import { LogService } from "@bitwarden/common/platform/abstractions/log.service";
 import { MessageListener } from "@bitwarden/common/platform/messaging";
 import { UserId } from "@bitwarden/common/types/guid";
@@ -47,19 +47,21 @@ import { IdentityView } from "@bitwarden/common/vault/models/view/identity.view"
 
 import { BrowserApi } from "../../platform/browser/browser-api";
 import { ScriptInjectorService } from "../../platform/services/abstractions/script-injector.service";
+import { getWebExtSender } from "../../platform/utils/web-ext-sender";
 // FIXME (PM-22628): Popup imports are forbidden in background
 // eslint-disable-next-line no-restricted-imports
 import { openVaultItemPasswordRepromptPopout } from "../../vault/popup/utils/vault-popout-window";
 import { AutofillMessageCommand, AutofillMessageSender } from "../enums/autofill-message.enums";
 import { InlineMenuFillTypes, type InlineMenuFillType } from "../enums/autofill-overlay.enum";
-import { AutofillPort } from "../enums/autofill-port.enum";
 import AutofillField from "../models/autofill-field";
 import AutofillPageDetails from "../models/autofill-page-details";
 import AutofillScript from "../models/autofill-script";
 import { fieldContainsKeyword, isNonLoginUsernameField } from "../utils/qualification";
 
+import { AutofillLifecycleService } from "./abstractions/autofill-lifecycle.service";
 import {
   AutoFillOptions,
+  AutoFillResult,
   AutofillService as AutofillServiceInterface,
   COLLECT_PAGE_DETAILS_RESPONSE_COMMAND,
   FormData,
@@ -73,13 +75,24 @@ import {
   IdentityAutoFillConstants,
 } from "./autofill-constants";
 
+/**
+ * A Login cipher stores a single `login.username` that represents whatever the
+ * primary login identifier is (an actual username, an email, or a phone number).
+ * A targeting-rule `account-login` form may expose that identifier under any of
+ * these field types (and often has no `username` field at all). When filling a
+ * Login cipher, route `login.username` to the highest-priority identifier field
+ * present in the form, in this order, and skip the others.
+ */
+const loginIdentifierQualifierPriority: string[] = [
+  AutofillTargetingRuleTypes.username,
+  AutofillTargetingRuleTypes.email,
+  AutofillTargetingRuleTypes.phone,
+];
+
 export default class AutofillService implements AutofillServiceInterface {
   private openVaultItemPasswordRepromptPopout = openVaultItemPasswordRepromptPopout;
   private openPasswordRepromptPopoutDebounce?: ReturnType<typeof setTimeout>;
   private currentlyOpeningPasswordRepromptPopout = false;
-  private autofillScriptPortsSet = new Set<chrome.runtime.Port>();
-  private autofillScriptPortListenerInitialized = false;
-  private autofillSettingsSubscriptionsInitialized = false;
   static searchFieldNamesSet = new Set(AutoFillConstants.SearchFieldNames);
   enableInlineMenuAnimation$: Observable<boolean>;
   enableNotificationAnimation$: Observable<boolean>;
@@ -96,23 +109,25 @@ export default class AutofillService implements AutofillServiceInterface {
     private scriptInjectorService: ScriptInjectorService,
     private accountService: AccountService,
     private authService: AuthService,
-    private configService: ConfigService,
     private userNotificationSettingsService: UserNotificationSettingsServiceAbstraction,
     private messageListener: MessageListener,
     private animationControlService: AnimationControlService,
+    private autofillLifecycleService: AutofillLifecycleService,
   ) {
     this.enableInlineMenuAnimation$ = this.animationControlService.enableInlineMenuAnimation$;
     this.enableNotificationAnimation$ = this.animationControlService.enableNotificationAnimation$;
   }
 
   /**
-   * Collects page details from the specific tab. This method returns an observable that can
-   * be subscribed to in order to build the results from all collectPageDetailsResponse
-   * messages from the given tab.
+   * Collects page details from a tab. Returns an observable that builds the results from the
+   * collectPageDetailsResponse messages the tab's frames send back. When `frameId` is given, the
+   * collection is scoped to that one frame — only it is asked, and only its response is admitted, so
+   * a concurrent collection on another frame of the same tab cannot bleed in.
    *
    * @param tab The tab to collect page details from
+   * @param frameId When set, collect only this frame; otherwise collect every frame
    */
-  collectPageDetailsFromTab$(tab: chrome.tabs.Tab): Observable<PageDetail[]> {
+  collectPageDetailsFromTab$(tab: chrome.tabs.Tab, frameId?: number): Observable<PageDetail[]> {
     /** Replay Subject that can be utilized when `messages$` may not emit the page details. */
     const pageDetailsFallback$ = new ReplaySubject<PageDetail[]>(1);
 
@@ -121,23 +136,23 @@ export default class AutofillService implements AutofillServiceInterface {
       .pipe(
         filter(
           (message) =>
-            message.tab.id === tab.id &&
-            message.sender === AutofillMessageSender.collectPageDetailsFromTabObservable,
+            message.sender === AutofillMessageSender.collectPageDetailsFromTabObservable &&
+            message.tab?.id === tab.id &&
+            (frameId === undefined || getWebExtSender(message)?.frameId === frameId),
         ),
-        scan(
-          (acc: PageDetail[], message): PageDetail[] =>
-            message.webExtSender?.frameId === undefined
-              ? acc
-              : [
-                  ...acc,
-                  {
-                    frameId: message.webExtSender.frameId,
-                    tab: message.tab,
-                    details: message.details,
-                  },
-                ],
-          [] as PageDetail[],
-        ),
+        scan((acc: PageDetail[], message): PageDetail[] => {
+          const frameId = getWebExtSender(message)?.frameId;
+          return frameId === undefined
+            ? acc
+            : [
+                ...acc,
+                {
+                  frameId,
+                  tab: message.tab,
+                  details: message.details,
+                },
+              ];
+        }, [] as PageDetail[]),
       );
 
     void BrowserApi.tabSendMessage(
@@ -147,7 +162,7 @@ export default class AutofillService implements AutofillServiceInterface {
         command: AutofillMessageCommand.collectPageDetails,
         sender: AutofillMessageSender.collectPageDetailsFromTabObservable,
       },
-      undefined,
+      frameId !== undefined ? { frameId } : undefined,
       true,
     ).catch(() => {
       // When `tabSendMessage` throws an error the `pageDetailsFromTab$` will not emit,
@@ -183,19 +198,15 @@ export default class AutofillService implements AutofillServiceInterface {
     return merge(sharedPageDetailsFromTab$, pageDetailsFallback$, pageDetailsTimeout$);
   }
 
-  initAutofillScriptInfrastructure() {
-    if (!this.autofillScriptPortListenerInitialized) {
-      BrowserApi.addListener(chrome.runtime.onConnect, this.handleInjectedScriptPortConnection);
-      this.autofillScriptPortListenerInitialized = true;
-    }
+  /**
+   * Triggers on installation of the extension Handles injecting
+   * content scripts into all tabs that are currently open, and
+   * sets up a listener to ensure content scripts can identify
+   * if the extension context has been disconnected.
+   */
+  async loadAutofillScriptsOnInstall() {
+    void this.injectAutofillScriptsInAllTabs();
 
-    if (this.autofillSettingsSubscriptionsInitialized) {
-      return;
-    }
-
-    this.autofillSettingsSubscriptionsInitialized = true;
-    // Reinject existing tabs only when settings materially change.
-    // New navigations are handled by the lightweight trigger content script.
     this.autofillSettingsService.inlineMenuVisibility$
       .pipe(startWith(undefined), pairwise())
       .subscribe(([previousSetting, currentSetting]) =>
@@ -216,27 +227,13 @@ export default class AutofillService implements AutofillServiceInterface {
   }
 
   /**
-   * Triggers on installation/update of the extension. Injects
-   * content scripts into currently open tabs so already-open pages
-   * are upgraded without waiting for a navigation.
-   */
-  async loadAutofillScriptsOnInstall() {
-    this.initAutofillScriptInfrastructure();
-    void this.injectAutofillScriptsInAllTabs();
-  }
-
-  /**
    * Triggers a complete reload of all autofill scripts on tabs open within
    * the user's browsing session. This is done by first disconnecting all
    * existing autofill content script ports, which cleans up existing object
    * instances, and then re-injecting the autofill scripts into all tabs.
    */
   async reloadAutofillScripts() {
-    this.autofillScriptPortsSet.forEach((port) => {
-      port.disconnect();
-      this.autofillScriptPortsSet.delete(port);
-    });
-
+    this.autofillLifecycleService.retireAllFrames();
     void this.injectAutofillScriptsInAllTabs();
   }
 
@@ -294,6 +291,10 @@ export default class AutofillService implements AutofillServiceInterface {
         },
       });
     }
+
+    // Now that this frame's scripts are injected, hand off to the lifecycle
+    // service to begin monitoring it (when an account is logged in).
+    await this.autofillLifecycleService.startMonitoringFrame(tab, frameId);
   }
 
   /**
@@ -442,23 +443,33 @@ export default class AutofillService implements AutofillServiceInterface {
   /**
    * Autofill a given tab with a given login item
    * @param {AutoFillOptions} options Instructions about the autofill operation, including tab and login item
-   * @returns {Promise<string | null>} The TOTP code of the successfully autofilled login, if any
+   * @returns {Promise<AutoFillResult>} Whether a fill was dispatched (`didAutofill`) and the TOTP code
+   * of the successfully autofilled login, if any. A no-fill is reported as `{ didAutofill: false }`
+   * rather than a thrown exception.
+   * @throws Rejects when an unexpected error occurs during the fill; a no-fill is not an error and
+   * resolves to `{ didAutofill: false }`.
    */
-  async doAutoFill(options: AutoFillOptions): Promise<string | null> {
+  async doAutoFill(options: AutoFillOptions): Promise<AutoFillResult> {
     const tab = options.tab;
     const tabUrl = tab?.url;
     if (!tabUrl || !options.cipher || !options.pageDetails || !options.pageDetails.length) {
-      throw new Error("Nothing to autofill.");
+      return { didAutofill: false };
     }
 
     let totp: string | null = null;
-    const defaultUriMatch = await this.getDefaultUriMatchStrategy();
+
     const activeAccount = await firstValueFrom(this.accountService.activeAccount$);
-    const canAccessPremium = activeAccount?.id
-      ? await firstValueFrom(
-          this.billingAccountProfileStateService.hasPremiumFromAnySource$(activeAccount.id),
-        )
-      : false;
+    let canAccessPremium = false;
+    if (activeAccount?.id) {
+      canAccessPremium = await firstValueFrom(
+        this.billingAccountProfileStateService.hasPremiumFromAnySource$(activeAccount.id),
+      );
+    }
+    const defaultUriMatch = await this.getDefaultUriMatchStrategy();
+
+    if (!canAccessPremium) {
+      options.cipher.login.totp = undefined;
+    }
 
     let didAutofill = false;
     await Promise.all(
@@ -548,49 +559,43 @@ export default class AutofillService implements AutofillServiceInterface {
         EventType.Cipher_ClientAutofilled,
         options.cipher.id,
       );
-      if (totp !== null) {
-        return totp;
-      } else {
-        return null;
-      }
+      // Map the internal `null` (no TOTP) to the outcome's optional `totp`.
+      return { didAutofill: true, totp: totp ?? undefined };
     } else {
-      throw new Error("Did not autofill.");
+      return { didAutofill: false };
     }
   }
 
   /**
-   * Autofill the specified tab with the next matching login item from the cache
+   * Autofill the specified tab with the next login item from the cache
    * @param {PageDetail[]} pageDetails The data scraped from the page
    * @param {chrome.tabs.Tab} tab The tab to be autofilled
    * @param {boolean} fromCommand Whether the autofill is triggered by a keyboard shortcut (`true`) or autofill on page load (`false`)
    * @param {boolean} autoSubmitLogin Whether the autofill is for an auto-submit login
-   * @returns {Promise<string | null>} The TOTP code of the successfully autofilled login, if any
+   * @returns {Promise<AutoFillResult>} Whether a fill was dispatched (`didAutofill`) and the TOTP code
+   * of the successfully autofilled login, if any
    */
   async doAutoFillOnTab(
     pageDetails: PageDetail[],
     tab: chrome.tabs.Tab,
     fromCommand: boolean,
     autoSubmitLogin = false,
-  ): Promise<string | null> {
+  ): Promise<AutoFillResult> {
     let cipher: CipherView;
 
     const activeUserId = await firstValueFrom(
       this.accountService.activeAccount$.pipe(getOptionalUserId),
     );
     if (activeUserId == null) {
-      return null;
+      return { didAutofill: false };
     }
 
     if (!tab.url) {
-      return null;
+      return { didAutofill: false };
     }
     const tabUrl = tab.url;
     if (fromCommand) {
       cipher = await this.cipherService.getNextCipherForUrl(tabUrl, activeUserId);
-
-      if (AutofillService.pageDetailsContainPasswordFields(pageDetails)) {
-        cipher = await this.getNextPasswordAutofillCipher(tabUrl, activeUserId, cipher);
-      }
     } else {
       const lastLaunchedCipher = await this.cipherService.getLastLaunchedForUrl(
         tabUrl,
@@ -610,7 +615,7 @@ export default class AutofillService implements AutofillServiceInterface {
     }
 
     if (cipher == null || (cipher.reprompt === CipherRepromptType.Password && !fromCommand)) {
-      return null;
+      return { didAutofill: false };
     }
 
     if (await this.isPasswordRepromptRequired(cipher, tab)) {
@@ -618,10 +623,10 @@ export default class AutofillService implements AutofillServiceInterface {
         this.cipherService.updateLastUsedIndexForUrl(tabUrl);
       }
 
-      return null;
+      return { didAutofill: false };
     }
 
-    const totpCode = await this.doAutoFill({
+    const result = await this.doAutoFill({
       tab: tab,
       cipher: cipher,
       pageDetails: pageDetails,
@@ -634,43 +639,12 @@ export default class AutofillService implements AutofillServiceInterface {
       autoSubmitLogin,
     });
 
-    if (fromCommand) {
+    // Update last used index as autofill has succeeded
+    if (fromCommand && result.didAutofill) {
       this.cipherService.updateLastUsedIndexForUrl(tabUrl);
     }
 
-    return totpCode;
-  }
-
-  private async getNextPasswordAutofillCipher(
-    tabUrl: string,
-    userId: UserId,
-    cipher: CipherView,
-  ): Promise<CipherView | null> {
-    if (AutofillService.hasValue(cipher?.login?.password ?? "")) {
-      return cipher;
-    }
-
-    const matchingCiphers = await this.cipherService.getAllDecryptedForUrl(tabUrl, userId);
-    if (!matchingCiphers.some((candidate) => AutofillService.hasValue(candidate.login?.password ?? ""))) {
-      return cipher;
-    }
-
-    for (let attempt = 1; attempt < matchingCiphers.length; attempt++) {
-      this.cipherService.updateLastUsedIndexForUrl(tabUrl);
-
-      const nextCipher = await this.cipherService.getNextCipherForUrl(tabUrl, userId);
-      if (AutofillService.hasValue(nextCipher?.login?.password ?? "")) {
-        return nextCipher;
-      }
-    }
-
-    return cipher;
-  }
-
-  private static pageDetailsContainPasswordFields(pageDetails: PageDetail[]): boolean {
-    return pageDetails.some((pageDetail) =>
-      pageDetail.details?.fields?.some((field) => field.type === "password" && !field.disabled),
-    );
+    return result;
   }
 
   /**
@@ -704,21 +678,22 @@ export default class AutofillService implements AutofillServiceInterface {
    * Autofill the active tab with the next cipher from the cache
    * @param {PageDetail[]} pageDetails The data scraped from the page
    * @param {boolean} fromCommand Whether the autofill is triggered by a keyboard shortcut (`true`) or autofill on page load (`false`)
-   * @returns {Promise<string | null>} The TOTP code of the successfully autofilled login, if any
+   * @returns {Promise<AutoFillResult>} Whether a fill was dispatched (`didAutofill`) and the TOTP code
+   * of the successfully autofilled login, if any
    */
   async doAutoFillActiveTab(
     pageDetails: PageDetail[],
     fromCommand: boolean,
     cipherType?: CipherType,
-  ): Promise<string | null> {
+  ): Promise<AutoFillResult> {
     if (!pageDetails[0]?.details?.fields?.length) {
-      return null;
+      return { didAutofill: false };
     }
 
     const tab = await this.getActiveTab();
 
     if (!tab || !tab.url) {
-      return null;
+      return { didAutofill: false };
     }
 
     if (!cipherType || cipherType === CipherType.Login) {
@@ -732,7 +707,7 @@ export default class AutofillService implements AutofillServiceInterface {
       this.accountService.activeAccount$.pipe(getOptionalUserId),
     );
     if (activeUserId == null) {
-      return null;
+      return { didAutofill: false };
     }
 
     if (cipherType === CipherType.Card) {
@@ -744,7 +719,7 @@ export default class AutofillService implements AutofillServiceInterface {
     }
 
     if (!cipher || !cacheKey || (cipher.reprompt === CipherRepromptType.Password && !fromCommand)) {
-      return null;
+      return { didAutofill: false };
     }
 
     if (await this.isPasswordRepromptRequired(cipher, tab)) {
@@ -752,10 +727,10 @@ export default class AutofillService implements AutofillServiceInterface {
         this.cipherService.updateLastUsedIndexForUrl(cacheKey);
       }
 
-      return null;
+      return { didAutofill: false };
     }
 
-    const totpCode = await this.doAutoFill({
+    const result = await this.doAutoFill({
       tab: tab,
       cipher: cipher,
       pageDetails: pageDetails,
@@ -767,11 +742,11 @@ export default class AutofillService implements AutofillServiceInterface {
       allowTotpAutofill: false,
     });
 
-    if (fromCommand) {
+    if (fromCommand && result.didAutofill) {
       this.cipherService.updateLastUsedIndexForUrl(cacheKey);
     }
 
-    return totpCode;
+    return result;
   }
 
   /**
@@ -819,8 +794,20 @@ export default class AutofillService implements AutofillServiceInterface {
 
     // Check if page details contain targeted fields from targeting rules
     // This operation is mutually-exclusive from heuristic data-gathering
-    const hasTargetedFields = pageDetails.fields.some((f) => f.targeted === true);
-    if (hasTargetedFields) {
+    const pageHasTargetedFields = pageDetails.fields.some(({ targeted }) => targeted === true);
+
+    if (pageHasTargetedFields) {
+      const fillAssistEnabled = await firstValueFrom(
+        this.domainSettingsService.resolvedEnableFillAssist$,
+      );
+
+      // We could alternatively retrigger gathering page details with the
+      // heuristic strategy, but this code path is mostly defensive and not
+      // expected to be hit often, since the entrypoints for this workflow
+      // are also expected to be gated.
+      if (!fillAssistEnabled) {
+        return null;
+      }
       return this.generateTargetedFillScript(pageDetails, options);
     }
 
@@ -918,21 +905,51 @@ export default class AutofillService implements AutofillServiceInterface {
   ): Promise<AutofillScript | null> {
     const fillScript = new AutofillScript();
     const cipher = options.cipher;
+    const isPasswordGeneration =
+      options.inlineMenuFillType === InlineMenuFillTypes.PasswordGeneration;
 
     fillScript.savedUrls =
       cipher.login?.uris
         ?.filter((u) => u.match != UriMatchStrategy.Never && u.uri != null)
         .map((u) => u.uri!) ?? [];
 
-    // Note; targeted fields intentionally skip the untrusted iframe check. The
+    // Note, targeted fields intentionally skip the untrusted iframe check. The
     // presence of targeting rules represents explicit expectations of the target
+
+    // For a Login cipher, `login.username` fills only the single highest-priority
+    // identifier field present in an `account-login` form (see the priority list).
+    const isLoginCipher = cipher.type === CipherType.Login;
+    const loginIdentifierQualifier = isLoginCipher
+      ? this.resolveLoginIdentifierQualifier(pageDetails)
+      : null;
 
     for (const field of pageDetails.fields) {
       if (!field.targeted || !field.fieldQualifier) {
         continue;
       }
 
-      const value = this.getValueForTargetedFieldType(field.fieldQualifier, cipher);
+      let value: string | null;
+      if (isPasswordGeneration && field.fieldQualifier === AutofillTargetingRuleTypes.newPassword) {
+        // The Login cipher is a transient representation of the generated password
+        // value, so the usual logic skipping new password fills does not apply here
+        value = cipher.login?.password ?? null;
+      } else if (
+        isLoginCipher &&
+        field.formCategory === FormPurposeCategories.AccountLogin &&
+        loginIdentifierQualifierPriority.includes(field.fieldQualifier)
+      ) {
+        // The login identifier fills the winning identifier field only; sibling
+        // identifier fields are skipped. This presumes a _login_ form will not require
+        // more than one of a `loginIdentifierQualifierPriority` (e.g. only one of
+        // username, email, or phone number).
+        value =
+          field.fieldQualifier === loginIdentifierQualifier
+            ? (cipher.login?.username ?? null)
+            : null;
+      } else {
+        value = this.getValueForTargetedFieldType(field.fieldQualifier, cipher);
+      }
+
       if (!value) {
         continue;
       }
@@ -948,6 +965,31 @@ export default class AutofillService implements AutofillServiceInterface {
   }
 
   /**
+   * Determines which identifier field a Login cipher's `login.username` should
+   * fill, given the targeted fields present on `account-login` forms. Returns
+   * the highest-priority present qualifier (username > email > phone), or null
+   * when none are present.
+   */
+  private resolveLoginIdentifierQualifier(pageDetails: AutofillPageDetails): string | null {
+    const presentIdentifierQualifiers = new Set(
+      pageDetails.fields
+        .filter(
+          (field) =>
+            field.targeted &&
+            field.formCategory === FormPurposeCategories.AccountLogin &&
+            field.fieldQualifier != null,
+        )
+        .map((field) => field.fieldQualifier as string),
+    );
+
+    return (
+      loginIdentifierQualifierPriority.find((qualifier) =>
+        presentIdentifierQualifiers.has(qualifier),
+      ) ?? null
+    );
+  }
+
+  /**
    * Maps a targeting rule field type to the corresponding cipher value.
    */
   private getValueForTargetedFieldType(fieldType: string, cipher: CipherView): string | null {
@@ -955,11 +997,11 @@ export default class AutofillService implements AutofillServiceInterface {
     if (fieldType === AutofillTargetingRuleTypes.username) {
       return cipher.login?.username ?? null;
     }
-    if (
-      fieldType === AutofillTargetingRuleTypes.password ||
-      fieldType === AutofillTargetingRuleTypes.newPassword
-    ) {
+    if (fieldType === AutofillTargetingRuleTypes.password) {
       return cipher.login?.password ?? null;
+    }
+    if (fieldType === AutofillTargetingRuleTypes.newPassword) {
+      return null;
     }
 
     // Card fields
@@ -3110,35 +3152,6 @@ export default class AutofillService implements AutofillServiceInterface {
 
     return false;
   }
-
-  /**
-   * Handles incoming long-lived connections from injected autofill scripts.
-   * Stores the port in a set to facilitate disconnecting ports if the extension
-   * needs to re-inject the autofill scripts.
-   *
-   * @param port - The port that was connected
-   */
-  private handleInjectedScriptPortConnection = (port: chrome.runtime.Port) => {
-    if (port.name !== AutofillPort.InjectedScript) {
-      return;
-    }
-
-    this.autofillScriptPortsSet.add(port);
-    port.onDisconnect.addListener(this.handleInjectScriptPortOnDisconnect);
-  };
-
-  /**
-   * Handles disconnecting ports that relate to injected autofill scripts.
-
-   * @param port - The port that was disconnected
-   */
-  private handleInjectScriptPortOnDisconnect = (port: chrome.runtime.Port) => {
-    if (port.name !== AutofillPort.InjectedScript) {
-      return;
-    }
-
-    this.autofillScriptPortsSet.delete(port);
-  };
 
   /**
    * Queries all open tabs in the user's browsing session

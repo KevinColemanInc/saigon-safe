@@ -26,6 +26,7 @@ import {
   ItemModule,
   MenuModule,
   ToastService,
+  IconModule,
 } from "@bitwarden/components";
 import { PasswordRepromptService } from "@bitwarden/vault";
 
@@ -48,6 +49,7 @@ import {
     CommonModule,
     JslibModule,
     RouterModule,
+    IconModule,
   ],
 })
 export class ItemMoreOptionsComponent {

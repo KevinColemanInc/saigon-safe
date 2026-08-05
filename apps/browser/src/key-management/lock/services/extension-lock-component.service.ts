@@ -1,7 +1,11 @@
-import { combineLatest, defer, switchMap, Observable } from "rxjs";
+import { combineLatest, defer, filter, switchMap, map, Observable } from "rxjs";
 
 import { UserDecryptionOptionsServiceAbstraction } from "@bitwarden/auth/common";
+import { FeatureFlag } from "@bitwarden/common/enums/feature-flag.enum";
 import { PinServiceAbstraction } from "@bitwarden/common/key-management/pin/pin.service.abstraction";
+import { SharedUnlockSettingsService } from "@bitwarden/common/key-management/shared-unlock";
+import { ConfigService } from "@bitwarden/common/platform/abstractions/config/config.service";
+import { MessageListener } from "@bitwarden/common/platform/messaging";
 import { UserId } from "@bitwarden/common/types/guid";
 import { BitwardenIcon } from "@bitwarden/components";
 import {
@@ -15,12 +19,12 @@ import {
   WebAuthnPrfUnlockService,
 } from "@bitwarden/key-management-ui";
 
-import { BiometricErrors, BiometricErrorTypes } from "../../../models/biometricErrors";
 import { BrowserApi } from "../../../platform/browser/browser-api";
 import BrowserPopupUtils from "../../../platform/browser/browser-popup-utils";
 // FIXME (PM-22628): Popup imports are forbidden in background
 // eslint-disable-next-line no-restricted-imports
 import { BrowserRouterService } from "../../../platform/popup/services/browser-router.service";
+import { SHARED_UNLOCK_EXTERNAL } from "../../shared-unlock-messages";
 import {
   browserUsesTouchIdLabel,
   getBrowserBiometricUnlockTextKey,
@@ -34,24 +38,17 @@ export class ExtensionLockComponentService implements LockComponentService {
     private readonly biometricStateService: BiometricStateService,
     private readonly routerService: BrowserRouterService,
     private readonly webAuthnPrfUnlockService: WebAuthnPrfUnlockService,
+    private readonly sharedUnlockSettingsService: SharedUnlockSettingsService,
+    private readonly configService: ConfigService,
+    private readonly messageListener: MessageListener,
   ) {}
 
   getPreviousUrl(): string | null {
     return this.routerService.getPreviousUrl() ?? null;
   }
 
-  getBiometricsError(error: any): string | null {
-    const biometricsError = BiometricErrors[error?.message as BiometricErrorTypes];
-
-    if (!biometricsError) {
-      return null;
-    }
-
-    return biometricsError.description;
-  }
-
   async popOutBrowserExtension(): Promise<void> {
-    if (!BrowserPopupUtils.inPopout(global.window)) {
+    if (!BrowserPopupUtils.inPopout(global.window) && !BrowserPopupUtils.inSidebar(global.window)) {
       await BrowserPopupUtils.openCurrentPagePopout(global.window);
     }
   }
@@ -74,11 +71,35 @@ export class ExtensionLockComponentService implements LockComponentService {
     return browserUsesTouchIdLabel() ? "bwi-passkey" : undefined;
   }
 
+  getExternalUnlock$(userId: UserId): Observable<void> {
+    return this.messageListener.messages$(SHARED_UNLOCK_EXTERNAL).pipe(
+      filter((msg) => msg.userId === userId),
+      map((): void => undefined),
+    );
+  }
+
   getAvailableUnlockOptions$(userId: UserId): Observable<UnlockOptions> {
     return combineLatest([
-      this.biometricStateService.biometricUnlockEnabled$(userId),
-      this.biometricStateService.allowBiometricUnlockOnRestart$(userId),
-      this.biometricStateService.biometricUnlockSessionReady$(userId),
+      combineLatest([
+        this.configService.getFeatureFlag$(FeatureFlag.SharedUnlockPart2),
+        this.sharedUnlockSettingsService.allowSharingUnlockStateWithDesktop$(userId),
+        this.sharedUnlockSettingsService.unlockSharingDisabled$(userId),
+        // Check biometricUnlockEnabled$ first to avoid background native messaging & IPC calls when biometrics is disabled.
+        this.biometricStateService.biometricUnlockEnabled$(userId),
+      ]).pipe(
+        switchMap(
+          async ([
+            sharedUnlockFeatureFlag,
+            allowSharingWithDesktop,
+            unlockSharingDisabled,
+            biometricUnlockEnabled,
+          ]) =>
+            biometricUnlockEnabled ||
+            (sharedUnlockFeatureFlag && allowSharingWithDesktop && !unlockSharingDisabled)
+              ? await this.biometricsService.getBiometricsStatusForUser(userId)
+              : BiometricsStatus.NotEnabledLocally,
+        ),
+      ),
       this.userDecryptionOptionsService.userDecryptionOptionsById$(userId),
       defer(() => this.pinService.isPinDecryptionAvailable(userId)),
       defer(async () => {
@@ -86,42 +107,24 @@ export class ExtensionLockComponentService implements LockComponentService {
         return { available };
       }),
     ]).pipe(
-      switchMap(
-        async ([
-          biometricUnlockEnabled,
-          allowBiometricUnlockOnRestart,
-          biometricUnlockSessionReady,
-          userDecryptionOptions,
-          pinDecryptionAvailable,
-          prfUnlockInfo,
-        ]) => {
-          let biometricsStatus = BiometricsStatus.NotEnabledLocally;
-
-          if (biometricUnlockEnabled) {
-            biometricsStatus =
-              allowBiometricUnlockOnRestart || biometricUnlockSessionReady
-                ? await this.biometricsService.getBiometricsStatusForUser(userId)
-                : BiometricsStatus.UnlockNeeded;
-          }
-
-          const unlockOpts: UnlockOptions = {
-            masterPassword: {
-              enabled: userDecryptionOptions?.hasMasterPassword,
-            },
-            pin: {
-              enabled: pinDecryptionAvailable,
-            },
-            biometrics: {
-              enabled: biometricsStatus === BiometricsStatus.Available,
-              biometricsStatus: biometricsStatus,
-            },
-            prf: {
-              enabled: prfUnlockInfo.available,
-            },
-          };
-          return unlockOpts;
-        },
-      ),
+      map(([biometricsStatus, userDecryptionOptions, pinDecryptionAvailable, prfUnlockInfo]) => {
+        const unlockOpts: UnlockOptions = {
+          masterPassword: {
+            enabled: userDecryptionOptions?.hasMasterPassword,
+          },
+          pin: {
+            enabled: pinDecryptionAvailable,
+          },
+          biometrics: {
+            enabled: biometricsStatus === BiometricsStatus.Available,
+            biometricsStatus: biometricsStatus,
+          },
+          prf: {
+            enabled: prfUnlockInfo.available,
+          },
+        };
+        return unlockOpts;
+      }),
     );
   }
 }

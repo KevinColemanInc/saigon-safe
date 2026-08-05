@@ -8,15 +8,19 @@ import { NudgesService, NudgeType } from "@bitwarden/angular/vault";
 import { AccountService } from "@bitwarden/common/auth/abstractions/account.service";
 import { getUserId } from "@bitwarden/common/auth/services/account.service";
 import { I18nService } from "@bitwarden/common/platform/abstractions/i18n.service";
+import { MessagingService } from "@bitwarden/common/platform/abstractions/messaging.service";
 import { SyncService } from "@bitwarden/common/vault/abstractions/sync/sync.service.abstraction";
 import {
   BerryComponent,
   IconModule,
+  SpinnerComponent,
   ItemModule,
   ToastOptions,
   ToastService,
 } from "@bitwarden/components";
+import { Vfo1I18nPipe } from "@bitwarden/vault";
 
+import { FORCE_TARGETING_RULES_UPDATE_COMMAND } from "../../../autofill/services/targeting-rules-data.service";
 import { PopOutComponent } from "../../../platform/popup/components/pop-out.component";
 import { PopupHeaderComponent } from "../../../platform/popup/layout/popup-header.component";
 import { PopupPageComponent } from "../../../platform/popup/layout/popup-page.component";
@@ -35,10 +39,13 @@ import { PopupPageComponent } from "../../../platform/popup/layout/popup-page.co
     ItemModule,
     IconModule,
     BerryComponent,
+    SpinnerComponent,
+    Vfo1I18nPipe,
   ],
 })
 export class VaultSettingsComponent implements OnInit, OnDestroy {
   lastSync = "--";
+  syncLoading = false;
 
   protected emptyVaultImportBadge$ = this.accountService.activeAccount$.pipe(
     getUserId,
@@ -54,6 +61,7 @@ export class VaultSettingsComponent implements OnInit, OnDestroy {
     private i18nService: I18nService,
     private nudgeService: NudgesService,
     private accountService: AccountService,
+    private messagingService: MessagingService,
   ) {}
 
   async ngOnInit() {
@@ -71,19 +79,26 @@ export class VaultSettingsComponent implements OnInit, OnDestroy {
   }
 
   async sync() {
+    this.syncLoading = true;
     let toastConfig: ToastOptions;
-    const success = await this.syncService.fullSync(true);
-    if (success) {
-      await this.setLastSync();
-      toastConfig = {
-        variant: "success",
-        title: "",
-        message: this.i18nService.t("syncingComplete"),
-      };
-    } else {
-      toastConfig = { variant: "error", title: "", message: this.i18nService.t("syncingFailed") };
+
+    try {
+      const success = await this.syncService.fullSync(true);
+      if (success) {
+        await this.setLastSync();
+        this.messagingService.send(FORCE_TARGETING_RULES_UPDATE_COMMAND);
+        toastConfig = {
+          variant: "success",
+          title: "",
+          message: this.i18nService.t("syncingComplete"),
+        };
+      } else {
+        toastConfig = { variant: "error", title: "", message: this.i18nService.t("syncingFailed") };
+      }
+      this.toastService.showToast(toastConfig);
+    } finally {
+      this.syncLoading = false;
     }
-    this.toastService.showToast(toastConfig);
   }
 
   private async setLastSync() {

@@ -30,7 +30,7 @@ const stubSdkCollection: SdkCollection = {
   readOnly: false,
   manage: false,
   defaultUserCollectionEmail: undefined,
-  type: "SharedCollection" as SdkCollectionType,
+  type: CollectionTypes.SharedCollection,
 };
 
 function makeCollection(overrides: Partial<Collection> = {}): Collection {
@@ -51,7 +51,7 @@ function makeSdkCollectionView(overrides: Partial<SdkCollectionView> = {}): SdkC
     hidePasswords: false,
     readOnly: false,
     manage: true,
-    type: "SharedCollection" as SdkCollectionType,
+    type: CollectionTypes.SharedCollection,
     ...overrides,
   };
 }
@@ -190,7 +190,7 @@ describe("DefaultCollectionEncryptionService", () => {
       });
       jest.spyOn(collection, "toSdkCollection").mockReturnValue(stubSdkCollection);
       mockDecrypt.mockReturnValue(
-        makeSdkCollectionView({ type: "DefaultUserCollection" as SdkCollectionType }),
+        makeSdkCollectionView({ type: CollectionTypes.DefaultUserCollection }),
       );
 
       const [result] = await service.decryptMany([collection], userId);

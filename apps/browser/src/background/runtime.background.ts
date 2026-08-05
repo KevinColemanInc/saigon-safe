@@ -6,14 +6,13 @@ import { LockService } from "@bitwarden/auth/common";
 import { AccountService } from "@bitwarden/common/auth/abstractions/account.service";
 import { AutofillOverlayVisibility, ExtensionCommand } from "@bitwarden/common/autofill/constants";
 import { AutofillSettingsServiceAbstraction } from "@bitwarden/common/autofill/services/autofill-settings.service";
+import { BillingAccountProfileStateService } from "@bitwarden/common/billing/abstractions/account/billing-account-profile-state.service";
 import { ProcessReloadServiceAbstraction } from "@bitwarden/common/key-management/abstractions/process-reload.service";
 import { ConfigService } from "@bitwarden/common/platform/abstractions/config/config.service";
 import { LogService } from "@bitwarden/common/platform/abstractions/log.service";
 import { MessagingService } from "@bitwarden/common/platform/abstractions/messaging.service";
 import { MessageListener, isExternalMessage } from "@bitwarden/common/platform/messaging";
-import { devFlagEnabled } from "@bitwarden/common/platform/misc/flags";
 import { Utils } from "@bitwarden/common/platform/misc/utils";
-import { SymmetricCryptoKey } from "@bitwarden/common/platform/models/domain/symmetric-crypto-key";
 import { CipherType } from "@bitwarden/common/vault/enums";
 import { VaultMessages } from "@bitwarden/common/vault/enums/vault-messages.enum";
 import { BiometricsCommands } from "@bitwarden/key-management";
@@ -26,11 +25,20 @@ import {
   openTwoFactorAuthWebAuthnPopout,
 } from "../auth/popup/utils/auth-popout-window";
 import { LockedVaultPendingNotificationsData } from "../autofill/background/abstractions/notification.background";
+import { AutofillOrchestrator } from "../autofill/background/autofill-orchestrator";
+import { isDefaultPasswordManagerPromptFeatureEnabled } from "../autofill/default-password-manager-prompt-feature.util";
+import { DefaultPasswordManagerPromptStateAccessor } from "../autofill/default-password-manager-prompt-state.accessor";
+import { completePendingDefaultPasswordManagerApply } from "../autofill/default-password-manager-session.util";
+import { AutofillMessageCommand } from "../autofill/enums/autofill-message.enums";
+import { AutofillLifecycleService } from "../autofill/services/abstractions/autofill-lifecycle.service";
 import { AutofillService } from "../autofill/services/abstractions/autofill.service";
+import { FORCE_TARGETING_RULES_UPDATE_COMMAND } from "../autofill/services/targeting-rules-data.service";
 import { BrowserApi } from "../platform/browser/browser-api";
+import BrowserPopupUtils from "../platform/browser/browser-popup-utils";
 import { BrowserEnvironmentService } from "../platform/services/browser-environment.service";
 import BrowserInitialInstallService from "../platform/services/browser-initial-install.service";
 import { BrowserPlatformUtilsService } from "../platform/services/platform-utils/browser-platform-utils.service";
+import { getWebExtSender } from "../platform/utils/web-ext-sender";
 
 import MainBackground from "./main.background";
 
@@ -53,17 +61,27 @@ export default class RuntimeBackground {
     private messageListener: MessageListener,
     private accountService: AccountService,
     private readonly lockService: LockService,
+    private billingAccountProfileStateService: BillingAccountProfileStateService,
     private browserInitialInstallService: BrowserInitialInstallService,
+    private autofillLifecycleService: AutofillLifecycleService,
+    private defaultPasswordManagerPromptStateAccessor: DefaultPasswordManagerPromptStateAccessor,
+    private autofillOrchestrator: AutofillOrchestrator,
   ) {
     // onInstalled listener must be wired up before anything else, so we do it in the ctor
     chrome.runtime.onInstalled.addListener((details: any) => {
       this.onInstalledReason = details.reason;
     });
 
-    if (typeof chrome !== "undefined" && chrome.permissions?.onAdded) {
-      chrome.permissions.onAdded.addListener((permissions) => {
-        void this.handleSetBitwardenAsDefaultPasswordManager(permissions);
-      });
+    const onPrivacyPermissionAdded = (
+      permissions: chrome.permissions.Permissions | browser.permissions.Permissions,
+    ) => {
+      void this.handleSetBitwardenAsDefaultPasswordManager(permissions);
+    };
+
+    if (BrowserApi.isWebExtensionsApi && browser?.permissions?.onAdded) {
+      browser.permissions.onAdded.addListener(onPrivacyPermissionAdded);
+    } else if (chrome?.permissions?.onAdded) {
+      chrome.permissions.onAdded.addListener(onPrivacyPermissionAdded);
     }
   }
 
@@ -72,8 +90,6 @@ export default class RuntimeBackground {
       return;
     }
 
-    await this.environmentService.syncManagedEnvironment();
-    this.autofillService.initAutofillScriptInfrastructure();
     await this.checkOnInstalled();
 
     const backgroundMessageListener = (
@@ -86,29 +102,12 @@ export default class RuntimeBackground {
         BiometricsCommands.GetBiometricsStatus,
         BiometricsCommands.UnlockWithBiometricsForUser,
         BiometricsCommands.GetBiometricsStatusForUser,
-        BiometricsCommands.SetBiometricUnlockKeyForUser,
         BiometricsCommands.CanEnableBiometricUnlock,
+        "getUserPremiumStatus",
         "getUrlAutofillTargetingRules",
       ];
 
-      const biometricsMessagesWithResponse = [
-        BiometricsCommands.AuthenticateWithBiometrics,
-        BiometricsCommands.GetBiometricsStatus,
-        BiometricsCommands.UnlockWithBiometricsForUser,
-        BiometricsCommands.GetBiometricsStatusForUser,
-        BiometricsCommands.SetBiometricUnlockKeyForUser,
-        BiometricsCommands.CanEnableBiometricUnlock,
-      ];
-
       if (messagesWithResponse.includes(msg.command)) {
-        if (
-          biometricsMessagesWithResponse.includes(msg.command) &&
-          !BrowserApi.senderIsInternal(sender, this.logService)
-        ) {
-          sendResponse({ error: { message: "unauthorized" } });
-          return false;
-        }
-
         this.processMessageWithSender(msg, sender).then(
           (value) => sendResponse({ result: value }),
           (error) => sendResponse({ error: { ...error, message: error.message } }),
@@ -150,58 +149,41 @@ export default class RuntimeBackground {
       case "bgCollectPageDetails":
         await this.main.collectPageDetailsForContentScript(sender.tab, msg.sender, sender.frameId);
         break;
+      case AutofillMessageCommand.pageTransitionDetected:
+        // A page-lifecycle monitor reports a transition as a fact. The service
+        // buffers it against monitoring state and `AutofillOrchestrator` decides whether
+        // it warrants a collection.
+        this.autofillLifecycleService.reportPageTransition(sender.tab, sender.frameId, sender.url);
+        break;
       case "collectPageDetailsResponse":
         switch (msg.sender) {
-          case "autofiller":
-          case ExtensionCommand.AutofillCommand: {
-            const activeUserId = await firstValueFrom(
-              this.accountService.activeAccount$.pipe(map((a) => a?.id)),
-            );
-            await this.accountService.setAccountActivity(activeUserId, new Date());
-            const totpCode = await this.autofillService.doAutoFillActiveTab(
-              [
-                {
-                  frameId: sender.frameId,
-                  tab: msg.tab,
-                  details: msg.details,
-                },
-              ],
-              msg.sender === ExtensionCommand.AutofillCommand,
-            );
-            if (totpCode != null) {
-              this.platformUtilsService.copyToClipboard(totpCode);
-            }
-            await this.main.updateOverlayCiphers();
+          case ExtensionCommand.AutofillCommand:
+            this.autofillOrchestrator.autofillActiveTabFromCommand({
+              frameId: sender.frameId,
+              tab: msg.tab,
+              details: msg.details,
+            });
             break;
-          }
-          case ExtensionCommand.AutofillCard: {
-            await this.autofillService.doAutoFillActiveTab(
-              [
-                {
-                  frameId: sender.frameId,
-                  tab: msg.tab,
-                  details: msg.details,
-                },
-              ],
-              msg.sender === ExtensionCommand.AutofillCard,
+          case ExtensionCommand.AutofillCard:
+            this.autofillOrchestrator.autofillActiveTabForCipherType(
+              {
+                frameId: sender.frameId,
+                tab: msg.tab,
+                details: msg.details,
+              },
               CipherType.Card,
             );
             break;
-          }
-          case ExtensionCommand.AutofillIdentity: {
-            await this.autofillService.doAutoFillActiveTab(
-              [
-                {
-                  frameId: sender.frameId,
-                  tab: msg.tab,
-                  details: msg.details,
-                },
-              ],
-              msg.sender === ExtensionCommand.AutofillIdentity,
+          case ExtensionCommand.AutofillIdentity:
+            this.autofillOrchestrator.autofillActiveTabForCipherType(
+              {
+                frameId: sender.frameId,
+                tab: msg.tab,
+                details: msg.details,
+              },
               CipherType.Identity,
             );
             break;
-          }
           case "contextMenu":
             clearTimeout(this.autofillTimeout);
             this.pageDetailsToAutoFill.push({
@@ -227,41 +209,69 @@ export default class RuntimeBackground {
       case BiometricsCommands.GetBiometricsStatusForUser: {
         return await this.main.biometricsService.getBiometricsStatusForUser(msg.userId);
       }
-      case BiometricsCommands.SetBiometricUnlockKeyForUser: {
-        await this.main.biometricsService.setBiometricProtectedUnlockKeyForUser(
-          msg.userId,
-          SymmetricCryptoKey.fromString(msg.keyB64),
-        );
-        return true;
-      }
       case BiometricsCommands.CanEnableBiometricUnlock: {
         return await this.main.biometricsService.canEnableBiometricUnlock();
       }
+      case "getUserPremiumStatus": {
+        const activeUserId = await firstValueFrom(
+          this.accountService.activeAccount$.pipe(map((a) => a?.id)),
+        );
+        const result = await firstValueFrom(
+          this.billingAccountProfileStateService.hasPremiumFromAnySource$(activeUserId),
+        );
+        return result;
+      }
       case "getUrlAutofillTargetingRules": {
-        return await this.main.domainSettingsService.getTargetingRulesForUrl(sender.tab?.url);
+        // Because content scripts are injected into all _frames_, we give precedence
+        // to targeting rules matching by frame URI (`sender.url`) over tab URI, to avoid
+        // selector collision with coincidentally-matching in-frame structures.
+        const senderURL = sender.url ?? sender.tab?.url;
+        const targetingRulesForUrl =
+          await this.main.domainSettingsService.getTargetingRulesForUrl(senderURL);
+
+        return targetingRulesForUrl;
+      }
+      case "authResult": {
+        if (!(await this.isValidVaultReferrer(msg.referrer))) {
+          return;
+        }
+
+        if (msg.lastpass) {
+          this.messagingService.send("importCallbackLastPass", {
+            code: msg.code,
+            state: msg.state,
+          });
+        } else {
+          try {
+            await openSsoAuthResultPopout(msg);
+          } catch {
+            this.logService.error("Unable to open sso popout tab");
+          }
+        }
+
+        if (sender.tab?.id) {
+          await BrowserApi.closeTab(sender.tab.id).catch((error) => {
+            this.logService.error("Unable to close SSO tab", error);
+          });
+        }
+        break;
       }
     }
   }
 
   private async handleSetBitwardenAsDefaultPasswordManager(
-    permissions: chrome.permissions.Permissions,
+    permissions: chrome.permissions.Permissions | browser.permissions.Permissions,
   ) {
-    if (!permissions.permissions?.includes("privacy")) {
+    if (!(permissions.permissions as string[] | undefined)?.includes("privacy")) {
       return;
     }
 
-    if (!chrome.storage?.session) {
-      return;
-    }
-
-    const result = await chrome.storage.session.get("pendingDefaultPasswordManagerApply");
-    if (!result.pendingDefaultPasswordManagerApply) {
+    if (!(await isDefaultPasswordManagerPromptFeatureEnabled(this.configService))) {
       return;
     }
 
     try {
-      await BrowserApi.updateDefaultBrowserAutofillSettings(false);
-      await chrome.storage.session.remove("pendingDefaultPasswordManagerApply");
+      await completePendingDefaultPasswordManagerApply();
     } catch (error) {
       this.logService.error(error);
     }
@@ -339,8 +349,10 @@ export default class RuntimeBackground {
           await this.main.updateOverlayCiphers();
 
           await this.autofillService.setAutoFillOnPageLoadOrgPolicy();
-          void this.main.targetingRulesDataService.forceUpdate();
         }
+        break;
+      case FORCE_TARGETING_RULES_UPDATE_COMMAND:
+        this.main.targetingRulesDataService.forceUpdate();
         break;
       case "openPopup":
         await this.executeMessageActionOrOpenPopup(msg, this.openPopup.bind(this));
@@ -369,25 +381,6 @@ export default class RuntimeBackground {
         break;
       case "bgReseedStorage": {
         await this.main.reseedStorage();
-        break;
-      }
-      case "authResult": {
-        if (!(await this.isValidVaultReferrer(msg.referrer))) {
-          return;
-        }
-
-        if (msg.lastpass) {
-          this.messagingService.send("importCallbackLastPass", {
-            code: msg.code,
-            state: msg.state,
-          });
-        } else {
-          try {
-            await openSsoAuthResultPopout(msg);
-          } catch {
-            this.logService.error("Unable to open sso popout tab");
-          }
-        }
         break;
       }
       case "webAuthnResult": {
@@ -423,6 +416,16 @@ export default class RuntimeBackground {
         await this.main.clearClipboard(msg.clipboardValue, msg.timeoutMs);
         break;
       }
+      case "reloadExtension": {
+        // Close any open popups first so the runtime reload doesn't strand them with an
+        // invalidated context. The popup closes itself upon receiving this message; poll to
+        // confirm before reloading. Unlike process reload (which is skipped while the vault is
+        // unlocked), this reload must always run — e.g. to register the native messaging host
+        // after the nativeMessaging permission is granted from the unlocked settings page.
+        await BrowserPopupUtils.waitForAllPopupsClose();
+        BrowserApi.reloadExtension();
+        break;
+      }
     }
   }
 
@@ -433,9 +436,7 @@ export default class RuntimeBackground {
    * @returns true if message fails validation
    */
   private async executeMessageActionOrOpenPopup(
-    message: {
-      webExtSender: chrome.runtime.MessageSender;
-    },
+    message: Record<PropertyKey, unknown>,
     messageAction: () => Promise<void>,
   ): Promise<boolean> {
     const hasAccounts = await firstValueFrom(
@@ -449,7 +450,7 @@ export default class RuntimeBackground {
     }
 
     const isValidVaultReferrer = await this.isValidVaultReferrer(
-      Utils.getHostname(message?.webExtSender?.origin),
+      Utils.getHostname(getWebExtSender(message)?.origin),
     );
 
     // When the referrer is not a known vault and the message is external, reject the message
@@ -484,7 +485,7 @@ export default class RuntimeBackground {
   }
 
   private async autofillPage(tabToAutoFill: chrome.tabs.Tab) {
-    const totpCode = await this.autofillService.doAutoFill({
+    const result = await this.autofillService.doAutoFill({
       tab: tabToAutoFill,
       cipher: this.main.loginToAutoFill,
       pageDetails: this.pageDetailsToAutoFill,
@@ -492,8 +493,8 @@ export default class RuntimeBackground {
       allowTotpAutofill: true,
     });
 
-    if (totpCode != null) {
-      this.platformUtilsService.copyToClipboard(totpCode);
+    if (result.didAutofill && result.totp != null) {
+      this.platformUtilsService.copyToClipboard(result.totp);
     }
 
     // reset
@@ -503,27 +504,26 @@ export default class RuntimeBackground {
 
   private async checkOnInstalled() {
     setTimeout(async () => {
+      void this.autofillService.loadAutofillScriptsOnInstall();
+
       if (this.onInstalledReason != null) {
-        if (this.onInstalledReason === "install" || this.onInstalledReason === "update") {
-          void this.autofillService.loadAutofillScriptsOnInstall();
-        }
-
-        if (
-          this.onInstalledReason === "install" &&
-          !(await firstValueFrom(this.browserInitialInstallService.extensionInstalled$))
-        ) {
-          if (!devFlagEnabled("skipWelcomeOnInstall")) {
-            void BrowserApi.createNewTab("https://github.com/kevincolemaninc/saigonsafe");
+        if (this.onInstalledReason === "install") {
+          if (await isDefaultPasswordManagerPromptFeatureEnabled(this.configService)) {
+            await this.defaultPasswordManagerPromptStateAccessor.markFreshInstallEligible();
           }
 
-          await this.autofillSettingsService.setInlineMenuVisibility(
-            AutofillOverlayVisibility.OnFieldFocus,
-          );
+          if (!(await firstValueFrom(this.browserInitialInstallService.extensionInstalled$))) {
+            await this.browserInitialInstallService.displayWelcomePage();
 
-          if (await this.environmentService.hasManagedEnvironment()) {
-            await this.environmentService.setUrlsToManagedEnvironment();
+            await this.autofillSettingsService.setInlineMenuVisibility(
+              AutofillOverlayVisibility.OnFieldFocus,
+            );
+
+            if (await this.environmentService.hasManagedEnvironment()) {
+              await this.environmentService.setUrlsToManagedEnvironment();
+            }
+            await this.browserInitialInstallService.setExtensionInstalled(true);
           }
-          await this.browserInitialInstallService.setExtensionInstalled(true);
         }
 
         this.onInstalledReason = null;

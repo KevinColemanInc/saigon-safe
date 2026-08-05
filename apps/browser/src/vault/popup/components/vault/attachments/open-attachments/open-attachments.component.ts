@@ -17,7 +17,7 @@ import { ProductTierType } from "@bitwarden/common/billing/enums";
 import { I18nService } from "@bitwarden/common/platform/abstractions/i18n.service";
 import { CipherId } from "@bitwarden/common/types/guid";
 import { CipherService } from "@bitwarden/common/vault/abstractions/cipher.service";
-import { BadgeModule, ItemModule, ToastService, TypographyModule } from "@bitwarden/components";
+import { ItemModule, ToastService, TypographyModule } from "@bitwarden/components";
 import { CipherFormContainer } from "@bitwarden/vault";
 
 // FIXME(https://bitwarden.atlassian.net/browse/CL-764): Migrate to OnPush
@@ -25,13 +25,7 @@ import { CipherFormContainer } from "@bitwarden/vault";
 @Component({
   selector: "app-open-attachments",
   templateUrl: "./open-attachments.component.html",
-  imports: [
-    BadgeModule,
-    CommonModule,
-    ItemModule,
-    JslibModule,
-    TypographyModule,
-  ],
+  imports: [CommonModule, ItemModule, JslibModule, TypographyModule],
 })
 export class OpenAttachmentsComponent implements OnInit {
   /** Cipher `id` */
@@ -67,8 +61,9 @@ export class OpenAttachmentsComponent implements OnInit {
     const activeUserId = await firstValueFrom(
       this.accountService.activeAccount$.pipe(map((a) => a?.id)),
     );
-    const cipherDomain = await this.cipherService.get(this.cipherId, activeUserId);
-    const cipher = await this.cipherService.decrypt(cipherDomain, activeUserId);
+    const cipher = await firstValueFrom(
+      this.cipherService.cipherView$(activeUserId, this.cipherId),
+    );
 
     if (!cipher.organizationId) {
       this.cipherIsAPartOfFreeOrg = false;

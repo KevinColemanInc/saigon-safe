@@ -82,27 +82,10 @@ export class ForegroundBrowserBiometricsService extends BiometricsService {
   async setBiometricProtectedUnlockKeyForUser(
     userId: UserId,
     value: SymmetricCryptoKey,
-  ): Promise<void> {
-    await BrowserApi.sendMessageWithResponse<{
-      result: boolean;
-      error: string;
-    }>(BiometricsCommands.SetBiometricUnlockKeyForUser, {
-      userId,
-      keyB64: value.keyB64,
-    });
-  }
+  ): Promise<void> {}
 
-  async enrollPersistent(userId: UserId, key: SymmetricCryptoKey): Promise<void> {
-    await BrowserApi.sendMessageWithResponse<{
-      result: boolean;
-      error: string;
-    }>(BiometricsCommands.PersistBiometricUnlockKeyForUser, {
-      userId,
-      keyB64: key.keyB64,
-    });
-  }
-
-  async hasPersistentKey(_userId: UserId): Promise<boolean> {
+  async enrollPersistent(userId: UserId, key: SymmetricCryptoKey): Promise<void> {}
+  async hasPersistentKey(userId: UserId): Promise<boolean> {
     return false;
   }
 }

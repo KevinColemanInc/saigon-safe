@@ -6,13 +6,7 @@
     [pageTitle]="''"
   >
     <div class="tw-w-32">
-      <ng-container *ngIf="showLogo">
-        <img
-          src="images/logo-dark@2x.png"
-          class="tw-block tw-w-full tw-h-auto tw-filter tw-brightness-0 tw-invert"
-          [alt]="'appLogoLabel' | i18n"
-        />
-      </ng-container>
+      <bit-svg *ngIf="showLogo" [content]="logo" [ariaLabel]="'appLogoLabel' | i18n"></bit-svg>
     </div>
 
     <ng-container slot="end">
@@ -22,19 +16,30 @@
       ></app-current-account>
     </ng-container>
   </popup-header>
+
   <auth-anon-layout
     [title]="pageTitle"
     [subtitle]="pageSubtitle"
     [icon]="pageIcon"
     [showReadonlyHostname]="showReadonlyHostname"
-    [hideBackgroundIllustration]="hideBackgroundIllustration"
     [hideLogo]="true"
     [maxWidth]="maxWidth"
     [hideFooter]="hideFooter"
     [hideCardWrapper]="hideCardWrapper"
+    [hidePageIcon]="hidePageIcon"
+    [contentVerticalPadding]="contentVerticalPadding"
+    [footerVerticalPadding]="footerVerticalPadding"
+    [heroTextAlignment]="heroTextAlignment"
+    [secondaryContentLocation]="secondaryContentLocation"
   >
     <router-outlet></router-outlet>
-    <router-outlet slot="secondary" name="secondary"></router-outlet>
+    <!-- The shared layout exposes two distinct slot selectors. We pick which one -->
+    <!-- to project into based on the route-level secondaryContentLocation flag. -->
+    @if (secondaryContentLocation === "footer") {
+      <router-outlet slot="footer-secondary" name="secondary"></router-outlet>
+    } @else {
+      <router-outlet slot="secondary" name="secondary"></router-outlet>
+    }
     <router-outlet slot="environment-selector" name="environment-selector"></router-outlet>
   </auth-anon-layout>
 </popup-page>
