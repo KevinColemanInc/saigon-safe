@@ -1,0 +1,53 @@
+name: Sync upstream main
+
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out fork main
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Set up Node
+        uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Merge upstream main
+        env:
+          CHANGELOG_BASE_SHA: ${{ github.sha }}
+        run: |
+          git remote add upstream https://github.com/bitwarden/clients.git || true
+          git fetch --no-tags upstream main
+          git switch -c automation/upstream-sync-$(date -u +%Y%m%d%H%M%S)
+          git merge --no-ff --no-edit upstream/main
+          node scripts/sanitize-commercial.js
+          npm ci
+          npm run lint:oss-boundary
+          npm run test:oss-boundary
+          node scripts/update-browser-changelog.js
+      - name: Create sync pull request
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet && exit 0
+          git commit -m "Sync upstream main and refresh browser release notes"
+          git push --set-upstream origin HEAD
+          gh pr create --base main --head "$(git branch --show-current)" \
+            --title "Sync upstream main" \
+            --body "Automated upstream merge. Commercial source is removed, OSS boundary checks pass, and release notes are synchronized. Full browser build and release checks run on the PR."
+          gh pr merge --auto --squash --delete-branch

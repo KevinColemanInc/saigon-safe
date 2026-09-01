@@ -1,0 +1,67 @@
+name: Build and publish browser extensions
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/browser/**"
+      - "libs/**"
+      - "scripts/**"
+      - "package-lock.json"
+      - "package.json"
+      - ".github/workflows/publish-browser-extensions.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate OSS merge and builds
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run lint:oss-boundary
+      - run: npm run test:oss-boundary
+      - run: npm run test -- --runInBand
+      - run: npm --prefix apps/browser run dist:chrome
+      - run: npm run dist:firefox
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: browser-release-${{ github.sha }}
+          path: |
+            apps/browser/dist/dist-chrome.zip
+            apps/browser/dist/dist-firefox.zip
+            apps/browser/release-notes.md
+          if-no-files-found: error
+
+  publish:
+    name: Publish to Chrome Web Store and AMO
+    needs: validate
+    runs-on: ubuntu-24.04
+    environment:
+      name: browser-stores
+      url: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with: { fetch-depth: 1 }
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with: { name: browser-release-${{ github.sha }}, path: . }
+      - name: Publish packages and synchronized store notes
+        env:
+          CHROME_CLIENT_ID: ${{ secrets.CHROME_CLIENT_ID }}
+          CHROME_CLIENT_SECRET: ${{ secrets.CHROME_CLIENT_SECRET }}
+          CHROME_REFRESH_TOKEN: ${{ secrets.CHROME_REFRESH_TOKEN }}
+          CHROME_PUBLISHER_ID: ${{ vars.CHROME_PUBLISHER_ID }}
+          CHROME_EXTENSION_ID: ${{ vars.CHROME_EXTENSION_ID }}
+          FIREFOX_AMO_ISSUER: ${{ secrets.FIREFOX_AMO_ISSUER }}
+          FIREFOX_AMO_SECRET: ${{ secrets.FIREFOX_AMO_SECRET }}
+          FIREFOX_AMO_ADDON: ${{ vars.FIREFOX_AMO_ADDON }}
+        run: node scripts/publish-browser-extensions.js
