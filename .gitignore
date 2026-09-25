@@ -4,6 +4,8 @@ Thumbs.db
 .claude/worktrees/
 .worktrees/
 
+saigon-safe-f8f95f555758.json
+
 # IDEs and editors
 .idea/
 .project
@@ -55,6 +57,7 @@ storybook-static
 
 # Local app configuration
 apps/**/config/local.json
+.env
 
 # Nx
 .nx

@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 
 ####
-# Build the Firefox extension package for AMO and assemble a matching source package.
+# Build the Firefox extension package for AMO and assemble its rebuildable source package.
 # Prints the uncompressed and compressed output locations for both artifacts.
 ####
 
 set -euo pipefail
+
+trap 'status=$?; echo "ERROR: Firefox AMO packaging failed at line ${LINENO}: ${BASH_COMMAND}" >&2; exit "$status"' ERR
 
 SCRIPT_ROOT="$(cd "$(dirname "$0")" && pwd)"
 BROWSER_ROOT="$(cd "$SCRIPT_ROOT/.." && pwd)"
@@ -70,20 +72,15 @@ cleanup_previous_artifacts() {
 mkdir -p "$DIST_DIR"
 cleanup_previous_artifacts
 
-echo "Packaging browser version $BROWSER_VERSION for AMO"
-echo "Building Firefox extension for AMO..."
+echo "Packaging Firefox $BROWSER_VERSION for AMO"
+echo "[1/4] Building Firefox extension..."
 (cd "$BROWSER_ROOT" && npm run build:prod:firefox)
 
-echo "Compressing Firefox extension..."
+echo "[2/4] Compressing Firefox extension..."
 (cd "$BROWSER_ROOT" && ./scripts/compress.sh "$(basename "$EXTENSION_ZIP")")
 
-echo "Preparing AMO source package..."
+echo "[3/4] Preparing AMO source package..."
 mkdir -p "$SOURCE_DIR"
-mkdir -p "$SOURCE_DIR/source/apps/browser" "$SOURCE_DIR/source/libs"
-
-rsync -a \
-  "$BUILD_DIR/" \
-  "$SOURCE_DIR/"
 
 rsync -a \
   --exclude node_modules \
@@ -91,30 +88,19 @@ rsync -a \
   --exclude dist \
   --exclude .git \
   --exclude .DS_Store \
-  --exclude scripts/update-manifest-dev.sh \
-  "$BROWSER_ROOT/" \
-  "$SOURCE_DIR/source/apps/browser/"
-
-rsync -a \
-  --exclude node_modules \
-  --exclude dist \
-  --exclude .git \
-  --exclude .DS_Store \
-  "$REPO_ROOT/libs/" \
-  "$SOURCE_DIR/source/libs/"
-
-cp "$REPO_ROOT/package.json" "$SOURCE_DIR/source/"
-cp "$REPO_ROOT/package-lock.json" "$SOURCE_DIR/source/"
-cp "$REPO_ROOT/tsconfig.base.json" "$SOURCE_DIR/source/"
-cp "$REPO_ROOT/babel.config.json" "$SOURCE_DIR/source/"
-cp "$REPO_ROOT/.nvmrc" "$SOURCE_DIR/source/"
+  --exclude .env \
+  --exclude .env.* \
+  --exclude .nx \
+  --exclude coverage \
+  "$REPO_ROOT/" \
+  "$SOURCE_DIR/source/"
 
 cat > "$SOURCE_DIR/SOURCE_PACKAGE.md" <<EOF
 # Firefox AMO Source Build Instructions
 
 This archive is structured in two parts:
-- The built Firefox extension package is at the archive root so AMO can validate it directly.
-- The full source tree used to produce that package is under \`source/\`.
+- This file is at the archive root for AMO reviewers.
+- The complete workspace source tree used to produce the submitted extension is under \`source/\`.
 
 ## Operating system / build environment
 Tested with:
@@ -169,8 +155,8 @@ source/apps/browser/dist/dist-firefox.zip
 \`\`\`
 
 ## Upload the correct files to AMO
-- Upload the built extension files at this archive root as the add-on package if AMO requests a manifest-bearing archive.
-- Use the contents under \`source/\` for reviewer source inspection and rebuild verification.
+- Upload \`apps/browser/dist/dist-firefox.zip\` as the add-on package.
+- Upload this archive as the AMO source code attachment. The release script does both automatically.
 
 ## Notes
 - The Firefox manifest source is in \`source/apps/browser/src/manifest.v3.json\`
@@ -178,7 +164,7 @@ source/apps/browser/dist/dist-firefox.zip
 - Source files are included in this package in untranspiled form
 EOF
 
-echo "Compressing AMO source package..."
+echo "[4/4] Compressing AMO source package..."
 (
   cd "$SOURCE_DIR"
   zip -rq "$SOURCE_ZIP" .

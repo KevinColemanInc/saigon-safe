@@ -56,6 +56,7 @@ import { BrowserCipherFormGenerationService } from "../../../services/browser-ci
 import { BrowserTotpCaptureService } from "../../../services/browser-totp-capture.service";
 import { VaultPopupAfterDeletionNavigationService } from "../../../services/vault-popup-after-deletion-navigation.service";
 import { VaultPopupAutofillService } from "../../../services/vault-popup-autofill.service";
+import { createPageTitleField } from "../../../../utils/page-title-matching";
 import {
   fido2PopoutSessionData$,
   Fido2SessionData,
@@ -459,6 +460,19 @@ export class AddEditComponent implements OnInit, OnDestroy {
             await this.cipherService.setAddEditCipherInfo(null, activeUserId);
           }
 
+          if (config.mode === "add" && config.cipherType === CipherType.Login) {
+            const currentTab = await firstValueFrom(
+              this.vaultPopupAutofillService.currentAutofillTab$,
+            );
+            const pageTitleField = createPageTitleField(currentTab?.title);
+            if (pageTitleField) {
+              config.initialValues = {
+                ...config.initialValues,
+                fields: [...(config.initialValues?.fields ?? []), pageTitleField],
+              };
+            }
+          }
+
           if (["edit", "partial-edit"].includes(config.mode) && config.originalCipher?.id) {
             this.canDeleteCipher$ = this.cipherAuthorizationService.canDeleteCipher$(
               config.originalCipher,
@@ -642,6 +656,10 @@ const mapAddEditCipherInfoToInitialValues = (
   }
 
   const cipher = cipherInfo.cipher;
+
+  if (cipher.fields?.length) {
+    initialValues.fields = cipher.fields;
+  }
 
   if (cipher.folderId != null) {
     initialValues.folderId = cipher.folderId;

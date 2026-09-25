@@ -19,6 +19,7 @@ import { BrowserApi } from "../../../platform/browser/browser-api";
 import type { NewItemInitialValues } from "../components/vault/new-item-dropdown/new-item-dropdown.component";
 
 import { VaultPopupAutofillService } from "./vault-popup-autofill.service";
+import { createPageTitleField } from "../../utils/page-title-matching";
 
 @Injectable({
   providedIn: "root",
@@ -76,6 +77,10 @@ export class GeneratedLoginItemService {
       const loginUri = new LoginUriView();
       loginUri.uri = tabUrl;
       cipher.login.uris = [loginUri];
+      const pageTitleField = createPageTitleField(tab?.title);
+      if (pageTitleField) {
+        cipher.fields = [pageTitleField];
+      }
 
       const savedCipher = await this.cipherService.createWithServer(cipher, activeUserId);
 

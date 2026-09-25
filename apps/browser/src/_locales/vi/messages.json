@@ -2402,54 +2402,6 @@
     "message": "Thêm hộ chiếu",
     "description": "Header for new passport item type"
   },
-  "typeDriversLicense": {
-    "message": "License"
-  },
-  "typeDriversLicenseSubtitle": {
-    "message": "Drivers license or ID"
-  },
-  "driversLicenseDetails": {
-    "message": "License details"
-  },
-  "dateOfBirth": {
-    "message": "Date of birth"
-  },
-  "birthMonth": {
-    "message": "Birth month"
-  },
-  "birthDay": {
-    "message": "Birth day"
-  },
-  "birthYear": {
-    "message": "Birth year"
-  },
-  "issuingCountry": {
-    "message": "Issuing country"
-  },
-  "issuingState": {
-    "message": "Issuing state / province"
-  },
-  "issuingAuthority": {
-    "message": "Issuing authority"
-  },
-  "issueDate": {
-    "message": "Issue date"
-  },
-  "issueMonth": {
-    "message": "Issue month"
-  },
-  "issueDay": {
-    "message": "Issue day"
-  },
-  "issueYear": {
-    "message": "Issue year"
-  },
-  "expirationDay": {
-    "message": "Expiration day"
-  },
-  "licenseClass": {
-    "message": "License class"
-  },
   "newItemHeaderLogin": {
     "message": "Đăng nhập mới",
     "description": "Header for new login item type"
@@ -5114,18 +5066,6 @@
       }
     }
   },
-  "exportSuccessSkippedAttachment": {
-    "message": "1 corrupted attachment was skipped during export. All other vault data and attachments exported successfully."
-  },
-  "exportSuccessSkippedAttachments": {
-    "message": "$COUNT$ corrupted attachments were skipped during export. All other vault data and attachments exported successfully.",
-    "placeholders": {
-      "count": {
-        "content": "$1",
-        "example": "3"
-      }
-    }
-  },
   "typePasskey": {
     "message": "Mã khoá"
   },
@@ -7312,24 +7252,6 @@
   "searchDriversLicense": {
     "message": "Tìm kiếm giấy phép"
   },
-  "enterMonth": {
-    "message": "Enter month."
-  },
-  "enterDay": {
-    "message": "Enter day."
-  },
-  "enterYear": {
-    "message": "Enter year."
-  },
-  "invalidDay": {
-    "message": "Enter a valid day."
-  },
-  "invalidYear": {
-    "message": "Enter a valid year."
-  },
-  "searchDriversLicense": {
-    "message": "Search licenses"
-  },
   "bankName": {
     "message": "Tên ngân hàng"
   },
@@ -7440,29 +7362,6 @@
   },
   "integerInputError": {
     "message": "Đầu vào phải là một số nguyên"
-  },
-  "maxAccessCount": {
-    "message": "Maximum access count",
-    "description": "This text will be displayed after a Send has been accessed the maximum amount of times."
-  },
-  "hideMyEmail": {
-    "message": "Hide my email address from recipients."
-  },
-  "viewTextSendHeader": {
-    "message": "View text"
-  },
-  "viewFileSendHeader": {
-    "message": "View file"
-  },
-  "sendCreated": {
-    "message": "Send created",
-    "description": "'Send' is a noun and the name of a feature called 'Saigon Safe Send'. It should not be translated."
-  },
-  "numericInputError": {
-    "message": "Input must be numeric"
-  },
-  "integerInputError": {
-    "message": "Input must be a whole number"
   },
   "sideNavigation": {
     "message": "Thanh điều hướng bên"

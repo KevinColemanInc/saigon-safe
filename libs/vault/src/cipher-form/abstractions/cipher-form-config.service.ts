@@ -3,6 +3,7 @@ import { Organization } from "@bitwarden/common/admin-console/models/domain/orga
 import { CipherId, CollectionId, OrganizationId } from "@bitwarden/common/types/guid";
 import { CipherType } from "@bitwarden/common/vault/enums";
 import { Cipher } from "@bitwarden/common/vault/models/domain/cipher";
+import { FieldView } from "@bitwarden/common/vault/models/view/field.view";
 import { FolderView } from "@bitwarden/common/vault/models/view/folder.view";
 
 /**
@@ -25,6 +26,7 @@ export type OptionalInitialValues = {
   username?: string;
   password?: string;
   name?: string;
+  fields?: FieldView[];
   // Credit Card Information
   cardholderName?: string;
   number?: string;

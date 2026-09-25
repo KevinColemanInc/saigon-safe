@@ -48,6 +48,7 @@ import { IdentityView } from "@bitwarden/common/vault/models/view/identity.view"
 import { BrowserApi } from "../../platform/browser/browser-api";
 import { ScriptInjectorService } from "../../platform/services/abstractions/script-injector.service";
 import { getWebExtSender } from "../../platform/utils/web-ext-sender";
+import { updatePageTitleField } from "../../vault/utils/page-title-matching";
 // FIXME (PM-22628): Popup imports are forbidden in background
 // eslint-disable-next-line no-restricted-imports
 import { openVaultItemPasswordRepromptPopout } from "../../vault/popup/utils/vault-popout-window";
@@ -555,6 +556,7 @@ export default class AutofillService implements AutofillServiceInterface {
     );
 
     if (didAutofill) {
+      await this.updatePageTitleAfterAutofill(options.cipher, tab, activeAccount?.id);
       await this.eventCollectionService.collect(
         EventType.Cipher_ClientAutofilled,
         options.cipher.id,
@@ -563,6 +565,25 @@ export default class AutofillService implements AutofillServiceInterface {
       return { didAutofill: true, totp: totp ?? undefined };
     } else {
       return { didAutofill: false };
+    }
+  }
+
+  private async updatePageTitleAfterAutofill(
+    cipher: CipherView,
+    tab: chrome.tabs.Tab,
+    userId: UserId | undefined,
+  ) {
+    if (cipher.type !== CipherType.Login || !userId || !updatePageTitleField(cipher, tab.title)) {
+      return;
+    }
+    const originalFields = cipher.fields?.slice();
+
+    try {
+      await this.cipherService.updateWithServer(cipher, userId);
+    } catch (error) {
+      cipher.fields = originalFields ?? [];
+      // Capturing page context is best effort and must not make an otherwise successful fill fail.
+      this.logService.error("Failed to update the login's captured page title", error);
     }
   }
 

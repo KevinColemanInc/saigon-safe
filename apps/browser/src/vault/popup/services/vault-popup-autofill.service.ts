@@ -47,6 +47,7 @@ import BrowserPopupUtils from "../../../platform/browser/browser-popup-utils";
 import { fromChromeEvent } from "../../../platform/browser/from-chrome-event";
 import { devFlagEnabled } from "../../../platform/flags";
 import { closeViewVaultItemPopout, VaultPopoutType } from "../utils/vault-popout-window";
+import { getStoredPageTitle, updatePageTitleField } from "../../utils/page-title-matching";
 
 type PendingSidebarAutofillClose = {
   tabId: number;
@@ -462,7 +463,29 @@ export class VaultPopupAutofillService {
     }
 
     await this.handleAutofillSuggestionUsed({ cipherId: cipher.id });
+    await this.updatePageTitleAfterAutofill(cipher, tab);
     return true;
+  }
+
+  private async updatePageTitleAfterAutofill(cipher: CipherView, tab: chrome.tabs.Tab) {
+    if (cipher.type !== CipherType.Login || !updatePageTitleField(cipher, tab.title)) {
+      return;
+    }
+
+    const activeUserId = await firstValueFrom(
+      this.accountService.activeAccount$.pipe(getOptionalUserId),
+    );
+    if (!activeUserId) {
+      return;
+    }
+
+    try {
+      await this.cipherService.updateWithServer(cipher, activeUserId);
+      this.messagingService.send("editedCipher");
+    } catch (error) {
+      // A metadata update must never turn a completed autofill into a failure.
+      this.logService.error("Failed to update the login's captured page title", error);
+    }
   }
 
   private _reportAutofillFailure(e?: unknown) {
@@ -526,6 +549,7 @@ export class VaultPopupAutofillService {
   ): Promise<boolean> {
     const tab = await firstValueFrom(this.currentAutofillTab$);
     const pageDetails = await firstValueFrom(this._currentPageDetails$);
+    const previousPageTitle = getStoredPageTitle(cipher);
     this.beginPendingSidebarAutofillClose(tab);
 
     const didAutofill = await this._internalDoAutofill(
@@ -536,11 +560,44 @@ export class VaultPopupAutofillService {
     );
     await this.completePendingSidebarAutofillClose(tab, didAutofill);
 
+    this.showPageTitleUpdatedToast(cipher, tab, previousPageTitle, didAutofill);
+
     if (didAutofill && closePopup) {
       await this._closePopup(cipher, tab);
     }
 
     return didAutofill;
+  }
+
+  private showPageTitleUpdatedToast(
+    cipher: CipherView,
+    tab: chrome.tabs.Tab | null,
+    previousPageTitle: string | undefined,
+    didAutofill: boolean,
+  ) {
+    if (!didAutofill || !this.pageTitleWasUpdated(cipher, tab, previousPageTitle)) {
+      return;
+    }
+
+    this.toastService.showToast({
+      variant: "success",
+      title: null,
+      message: "Saved the page title for this login.",
+    });
+  }
+
+  private pageTitleWasUpdated(
+    cipher: CipherView,
+    tab: chrome.tabs.Tab | null,
+    previousPageTitle: string | undefined,
+  ): boolean {
+    const currentPageTitle = tab?.title?.trim();
+    return (
+      cipher.type === CipherType.Login &&
+      !!currentPageTitle &&
+      previousPageTitle !== currentPageTitle &&
+      getStoredPageTitle(cipher) === currentPageTitle
+    );
   }
 
   /**
@@ -577,6 +634,7 @@ export class VaultPopupAutofillService {
 
     const pageDetails = await firstValueFrom(this._currentPageDetails$);
     const tab = await firstValueFrom(this.currentAutofillTab$);
+    const previousPageTitle = getStoredPageTitle(cipher);
     this.beginPendingSidebarAutofillClose(tab);
 
     const didAutofill = await this._internalDoAutofill(
@@ -599,6 +657,7 @@ export class VaultPopupAutofillService {
     }
 
     await this.completePendingSidebarAutofillClose(tab, true);
+    this.showPageTitleUpdatedToast(cipher, tab, previousPageTitle, true);
 
     if (closePopup) {
       await this._closePopup(cipher, tab);

@@ -61,6 +61,7 @@ import { GeneratorHistoryService } from "@bitwarden/generator-history";
 // eslint-disable-next-line no-restricted-imports
 import { openUnlockPopout } from "../../auth/popup/utils/auth-popout-window";
 import { BrowserApi } from "../../platform/browser/browser-api";
+import { compareCiphersByPageTitle } from "../../vault/utils/page-title-matching";
 // FIXME (PM-22628): Popup imports are forbidden in background
 // eslint-disable-next-line no-restricted-imports
 import {
@@ -554,7 +555,7 @@ export class OverlayBackground implements OverlayBackgroundInterface {
 
     const cipherViews = (
       await this.cipherService.getAllDecryptedForUrl(currentTab.url || "", activeUserId)
-    ).sort((a, b) => this.cipherService.sortCiphersByLastUsedThenName(a, b));
+    ).sort((a, b) => this.sortCiphersForCurrentTab(a, b, currentTab.title));
 
     return this.cardAndIdentityCiphers
       ? cipherViews.concat(...this.cardAndIdentityCiphers)
@@ -581,7 +582,7 @@ export class OverlayBackground implements OverlayBackgroundInterface {
         CipherType.Card,
         CipherType.Identity,
       ])
-    ).sort((a, b) => this.cipherService.sortCiphersByLastUsedThenName(a, b));
+    ).sort((a, b) => this.sortCiphersForCurrentTab(a, b, currentTab.title));
 
     if (!this.cardAndIdentityCiphers) {
       return cipherViews;
@@ -602,6 +603,15 @@ export class OverlayBackground implements OverlayBackgroundInterface {
     }
 
     return cipherViews;
+  }
+
+  private sortCiphersForCurrentTab(
+    a: CipherView,
+    b: CipherView,
+    currentPageTitle?: string,
+  ): number {
+    const titleComparison = compareCiphersByPageTitle(a, b, currentPageTitle);
+    return titleComparison || this.cipherService.sortCiphersByLastUsedThenName(a, b);
   }
 
   /**

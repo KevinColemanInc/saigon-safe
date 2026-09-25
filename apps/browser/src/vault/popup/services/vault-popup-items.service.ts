@@ -39,6 +39,7 @@ import { runInsideAngular } from "../../../platform/browser/run-inside-angular.o
 import { PopupViewCacheService } from "../../../platform/popup/view-cache/popup-view-cache.service";
 import { waitUntil } from "../../util";
 import { PopupCipherViewLike } from "../views/popup-cipher.view";
+import { compareCiphersByPageTitle } from "../../utils/page-title-matching";
 
 import { buildDemoPopupCiphers } from "./demo-popup-ciphers";
 import { VaultPopupAutofillService } from "./vault-popup-autofill.service";
@@ -238,19 +239,24 @@ export class VaultPopupItemsService {
   ]).pipe(
     switchMap(([ciphers, otherTypes, tab]) => {
       if (this.demoModeEnabled && (!tab || !tab.url)) {
-        return of(
-          ciphers
+        return of({
+          matchingCiphers: ciphers
             .filter((cipher) => CipherViewLikeUtils.getType(cipher) === CipherType.Login)
             .slice(0, VaultPopupItemsService.demoAutofillFallbackCount),
-        );
+          pageTitle: tab?.title,
+        });
       }
 
       if (!tab || !tab.url) {
-        return of([]);
+        return of({ matchingCiphers: [], pageTitle: undefined });
       }
-      return this.cipherService.filterCiphersForUrl(ciphers, tab.url, otherTypes);
+      return this.cipherService
+        .filterCiphersForUrl(ciphers, tab.url, otherTypes)
+        .then((matchingCiphers) => ({ matchingCiphers, pageTitle: tab.title }));
     }),
-    map((ciphers) => ciphers.sort(this.sortCiphersForAutofill.bind(this))),
+    map(({ matchingCiphers, pageTitle }) =>
+      matchingCiphers.sort((a, b) => this.sortCiphersForAutofill(a, b, pageTitle)),
+    ),
     shareReplay({ refCount: false, bufferSize: 1 }),
   );
 
@@ -382,7 +388,11 @@ export class VaultPopupItemsService {
    * Sorts by type, then by last used date, and finally by name.
    * @private
    */
-  private sortCiphersForAutofill(a: CipherViewLike, b: CipherViewLike): number {
+  private sortCiphersForAutofill(
+    a: CipherViewLike,
+    b: CipherViewLike,
+    currentPageTitle?: string,
+  ): number {
     const typeOrder = {
       [CipherType.Login]: 1,
       [CipherType.Card]: 2,
@@ -401,7 +411,14 @@ export class VaultPopupItemsService {
       return 1;
     }
 
-    // If types are the same, then sort by last used then name
+    if ("fields" in a && "fields" in b) {
+      const titleComparison = compareCiphersByPageTitle(a, b, currentPageTitle);
+      if (titleComparison !== 0) {
+        return titleComparison;
+      }
+    }
+
+    // If types and title similarity are the same, sort by last used then name.
     return this.cipherService.sortCiphersByLastUsedThenName(a, b);
   }
 

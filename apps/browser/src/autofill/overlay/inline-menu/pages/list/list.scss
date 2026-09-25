@@ -1,3 +1,5 @@
+@use "sass:color";
+
 @import "../../../../../../../../libs/components/src/theme.css";
 @import "../../../../shared/styles/webfonts";
 @import "../../../../shared/styles/variables";
@@ -147,7 +149,7 @@ body * {
   }
 
   @include themify($themes) {
-    scrollbar-color: themed("inputBorderColor") darken(themed("backgroundColor"), 1%);
+    scrollbar-color: themed("inputBorderColor") color.adjust(themed("backgroundColor"), $lightness: -1%);
     border-right-color: themed("borderColor");
   }
 }

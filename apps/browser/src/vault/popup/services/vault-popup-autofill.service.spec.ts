@@ -32,6 +32,7 @@ import BrowserPopupUtils from "../../../platform/browser/browser-popup-utils";
 import { devFlagEnabled } from "../../../platform/flags";
 
 import { VaultPopupAutofillService } from "./vault-popup-autofill.service";
+import { PAGE_TITLE_FIELD_NAME } from "../../utils/page-title-matching";
 
 jest.mock("../../../platform/flags", () => ({
   devFlagEnabled: jest.fn(),
@@ -111,6 +112,7 @@ describe("VaultPopupAutofillService", () => {
     // instance, so re-establish both each test to keep cases order-independent.
     mockPasswordRepromptService.showPasswordPrompt.mockResolvedValue(true);
     accountService.activeAccount$ = activeAccountWithUser$;
+    mockCurrentTab.title = undefined;
     jest
       .spyOn(mockInlineMenuFieldQualificationService, "isFieldForCreditCardForm")
       .mockReturnValue(true);
@@ -445,6 +447,24 @@ describe("VaultPopupAutofillService", () => {
         const result = await service.doAutofill(mockCipher);
         expect(result).toBe(true);
         expect(mockAutofillService.doAutoFill).toHaveBeenCalledWith(expectedAutofillArgs);
+      });
+
+      it("captures the current page title when a legacy login is autofilled", async () => {
+        mockCurrentTab.title = "Saigon Reads";
+        mockCipher.id = "test-cipher-id";
+        mockAutofillService.doAutoFill.mockResolvedValue({ didAutofill: true });
+
+        await service.doAutofill(mockCipher);
+
+        expect(mockCipher.fields).toEqual([
+          expect.objectContaining({ name: PAGE_TITLE_FIELD_NAME, value: "Saigon Reads" }),
+        ]);
+        expect(mockCipherService.updateWithServer).toHaveBeenCalledWith(mockCipher, mockUserId);
+        expect(mockToastService.showToast).toHaveBeenCalledWith({
+          variant: "success",
+          title: null,
+          message: "Saved the page title for this login.",
+        });
       });
 
       it("should return false if autofill is not successful", async () => {

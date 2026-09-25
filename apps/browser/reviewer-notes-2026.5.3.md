@@ -18,12 +18,12 @@ This submission is focused on Firefox compatibility and packaging clarity for AM
 
 The AMO source archive is intentionally split into two parts:
 
-- The built extension package is placed at the archive root so AMO can inspect a manifest-bearing build directly.
-- The rebuildable source tree is included under `source/`.
+- Build instructions are placed at the archive root in `SOURCE_PACKAGE.md`.
+- The complete rebuildable workspace source tree is included under `source/`.
 
 Key paths:
 
-- Built extension files: archive root
+- Build instructions: `SOURCE_PACKAGE.md`
 - Source tree: `source/`
 - Firefox manifest source: `source/apps/browser/src/manifest.v3.json`
 - Browser build scripts: `source/apps/browser/package.json`
@@ -53,5 +53,5 @@ Expected outputs:
 ## Notes for review
 
 - The source package includes untranspiled source files under `source/` for rebuild verification.
-- The built package at the archive root and the source tree under `source/` are intended to correspond to the same versioned Firefox build.
+- The source tree under `source/` corresponds to the same versioned Firefox build submitted to AMO.
 - The packaging script now synchronizes version values across the browser package and manifest files before creating the AMO artifacts.

@@ -179,9 +179,11 @@ export class CustomFieldsComponent implements OnInit, AfterViewInit {
     }));
 
     const prefillCipher = this.cipherFormContainer.getInitialCipherView();
+    const initialFields =
+      prefillCipher?.fields ?? this.cipherFormContainer.config.initialValues?.fields;
 
     // When available, populate the form with the existing fields
-    prefillCipher?.fields?.forEach((field) => {
+    initialFields?.forEach((field) => {
       let value: string | boolean = field.value;
 
       if (field.type === FieldType.Boolean) {
