@@ -53,6 +53,42 @@ const json = async (response) => {
 
 const sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
+const formatFileSize = (bytes) => `${(bytes / 1024 / 1024).toFixed(1)} MiB`;
+
+const formatAmoRequest = ({ method = "GET", url, body } = {}) =>
+  [method, url, body].filter(Boolean).join(" ");
+
+async function formatAmoResponse(response) {
+  const headerNames = [
+    "date",
+    "server",
+    "via",
+    "x-request-id",
+    "x-amzn-requestid",
+    "cf-ray",
+    "retry-after",
+    "content-type",
+    "content-length",
+  ];
+  const headers = headerNames
+    .flatMap((name) => {
+      const value = response.headers.get(name);
+      return value ? [`${name}=${value}`] : [];
+    })
+    .join(", ");
+  const body = response.ok
+    ? ""
+    : (await response.clone().text()).trim().replaceAll(/\s+/g, " ").slice(0, 1000);
+
+  return [
+    `${response.status} ${response.statusText || "(no status text)"}`,
+    headers && `headers: ${headers}`,
+    body && `body: ${JSON.stringify(body)}`,
+  ]
+    .filter(Boolean)
+    .join("; ");
+}
+
 function formatAmoValidation(validation) {
   const messages = Array.isArray(validation?.messages) ? validation.messages : [];
   if (messages.length === 0) return JSON.stringify(validation);
@@ -104,9 +140,13 @@ function formatAmoValidation(validation) {
   return output.join("\n").trim();
 }
 
-async function amoJson(request, label, retries = 4) {
+async function amoJson(request, label, requestDetails, retries = 4) {
   for (let attempt = 0; ; attempt++) {
     let response;
+    const requestSummary = formatAmoRequest(requestDetails);
+    console.log(
+      `Firefox AMO ${label}: ${requestSummary || "request"} (attempt ${attempt + 1}/${retries + 1}).`,
+    );
     try {
       response = await request();
     } catch (error) {
@@ -124,6 +164,8 @@ async function amoJson(request, label, retries = 4) {
       await sleep(delay);
       continue;
     }
+
+    console.log(`Firefox AMO ${label} response: ${await formatAmoResponse(response)}.`);
 
     if (![502, 503, 504].includes(response.status) || attempt === retries) {
       try {
@@ -244,25 +286,51 @@ function jwt() {
   return `${unsigned}.${crypto.createHmac("sha256", required("FIREFOX_AMO_SECRET")).update(unsigned).digest("base64url")}`;
 }
 
+async function checkAmoSubmissionStatus(base) {
+  const statusUrl = `${base}/site/`;
+  const status = await amoJson(
+    () => fetch(statusUrl, { headers: { Authorization: `JWT ${jwt()}` } }),
+    "site status check",
+    { url: statusUrl },
+  );
+
+  console.log(
+    `Firefox AMO site status: read_only=${status.read_only === true}, notice=${status.notice ? "present" : "none"}, submission_warning=${status.submit_notification_warning ? "present" : "none"}.`,
+  );
+  if (status.notice) console.warn(`Firefox AMO site notice: ${status.notice}`);
+  if (status.submit_notification_warning)
+    console.warn(`Firefox AMO submission warning: ${status.submit_notification_warning}`);
+  if (status.read_only)
+    throw new Error(
+      "Firefox AMO is in read-only mode; the Firefox release was not submitted. Try again after AMO returns to normal operation.",
+    );
+}
+
 async function publishFirefox() {
-  const token = jwt();
   const base = process.env.FIREFOX_AMO_API_URL || "https://addons.mozilla.org/api/v5";
+  await checkAmoSubmissionStatus(base);
+  const uploadUrl = `${base}/addons/upload/`;
   const uploadResult = await amoJson(() => {
     const upload = new FormData();
     upload.append("upload", new Blob([fs.readFileSync(firefoxZip)]), path.basename(firefoxZip));
     upload.append("channel", "listed");
-    return fetch(`${base}/addons/upload/`, {
+    return fetch(uploadUrl, {
       method: "POST",
-      headers: { Authorization: `JWT ${token}` },
+      headers: { Authorization: `JWT ${jwt()}` },
       body: upload,
     });
-  }, "upload");
+  }, "upload", {
+    method: "POST",
+    url: uploadUrl,
+    body: `upload=${path.basename(firefoxZip)} (${formatFileSize(fs.statSync(firefoxZip).size)}), channel=listed`,
+  });
   const statusUrl = uploadResult.url || `${base}/addons/upload/${uploadResult.uuid}/`;
   let status;
   for (let attempt = 0; ; attempt++) {
     status = await amoJson(
-      () => fetch(statusUrl, { headers: { Authorization: `JWT ${token}` } }),
+      () => fetch(statusUrl, { headers: { Authorization: `JWT ${jwt()}` } }),
       "upload validation",
+      { url: `${base}/addons/upload/<upload-id>/` },
     );
     if (status.processed || attempt === 29) break;
     await sleep(2000);
@@ -285,10 +353,15 @@ async function publishFirefox() {
     () =>
       fetch(versionUrl, {
         method: "POST",
-        headers: { Authorization: `JWT ${token}` },
+        headers: { Authorization: `JWT ${jwt()}` },
         body: versionForm,
       }),
     "version submission with source archive",
+    {
+      method: "POST",
+      url: versionUrl,
+      body: `upload=<validated AMO upload>, source=${path.basename(firefoxSourceZip)} (${formatFileSize(fs.statSync(firefoxSourceZip).size)})`,
+    },
   );
 
   const versionDetailUrl = `${versionUrl}v${version}/`;
@@ -296,10 +369,11 @@ async function publishFirefox() {
     () =>
       fetch(versionDetailUrl, {
         method: "PATCH",
-        headers: { Authorization: `JWT ${token}`, "content-type": "application/json" },
+        headers: { Authorization: `JWT ${jwt()}`, "content-type": "application/json" },
         body: JSON.stringify({ release_notes: { "en-US": readNotes() } }),
       }),
     "release notes update",
+    { method: "PATCH", url: versionDetailUrl, body: "release_notes=<provided>" },
   );
   console.log(`Submitted Firefox ${version} for review with its AMO source archive and release notes.`);
 }

@@ -59,6 +59,7 @@ DIST_BUILD_DIR="$DIST_DIR/dist-firefox"
 EXTENSION_ZIP="$DIST_DIR/dist-firefox.zip"
 SOURCE_DIR="$DIST_DIR/firefox-amo-source-$BROWSER_VERSION"
 SOURCE_ZIP="$DIST_DIR/firefox-amo-source-$BROWSER_VERSION.zip"
+MAX_AMO_SOURCE_SIZE_BYTES=$((200 * 1024 * 1024))
 
 cleanup_previous_artifacts() {
   rm -rf \
@@ -82,6 +83,8 @@ echo "[2/4] Compressing Firefox extension..."
 echo "[3/4] Preparing AMO source package..."
 mkdir -p "$SOURCE_DIR"
 
+# AMO reviewers need source, not compiled native artifacts. The desktop Rust target
+# directory alone makes the source archive exceed AMO's 200 MiB upload limit.
 rsync -a \
   --exclude node_modules \
   --exclude build \
@@ -92,6 +95,7 @@ rsync -a \
   --exclude .env.* \
   --exclude .nx \
   --exclude coverage \
+  --exclude target \
   "$REPO_ROOT/" \
   "$SOURCE_DIR/source/"
 
@@ -169,6 +173,13 @@ echo "[4/4] Compressing AMO source package..."
   cd "$SOURCE_DIR"
   zip -rq "$SOURCE_ZIP" .
 )
+
+SOURCE_ZIP_SIZE_BYTES="$(wc -c < "$SOURCE_ZIP" | tr -d ' ')"
+if (( SOURCE_ZIP_SIZE_BYTES > MAX_AMO_SOURCE_SIZE_BYTES )); then
+  echo "Firefox AMO source archive exceeds the 200 MiB upload limit:" >&2
+  echo "  $SOURCE_ZIP ($(awk -v bytes="$SOURCE_ZIP_SIZE_BYTES" 'BEGIN { printf "%.1f MiB", bytes / 1024 / 1024 }'))" >&2
+  exit 1
+fi
 
 echo
 echo "Firefox AMO artifacts:"
