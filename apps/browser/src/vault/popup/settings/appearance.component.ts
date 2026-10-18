@@ -24,7 +24,7 @@ import {
   Option,
   SelectModule,
 } from "@bitwarden/components";
-import { PermitCipherDetailsPopoverComponent } from "@bitwarden/vault";
+import { PermitCipherDetailsPopoverComponent, VaultCopyButtonsService } from "@bitwarden/vault";
 
 import { PopupWidthOption } from "../../../platform/browser/browser-popup-utils";
 import { PopOutComponent } from "../../../platform/popup/components/pop-out.component";
@@ -38,7 +38,6 @@ import {
   PopupColorPaletteService,
   POPUP_COLOR_PALETTE_OPTIONS,
 } from "../../../platform/popup/theming/popup-color-palette.service";
-import { VaultPopupCopyButtonsService } from "../services/vault-popup-copy-buttons.service";
 
 // FIXME(https://bitwarden.atlassian.net/browse/CL-764): Migrate to OnPush
 // eslint-disable-next-line @angular-eslint/prefer-on-push-component-change-detection
@@ -60,7 +59,7 @@ import { VaultPopupCopyButtonsService } from "../services/vault-popup-copy-butto
 })
 export class AppearanceComponent implements OnInit {
   private compactModeService = inject(PopupCompactModeService);
-  private copyButtonsService = inject(VaultPopupCopyButtonsService);
+  private copyButtonsService = inject(VaultCopyButtonsService);
   private popupSizeService = inject(PopupSizeService);
   private i18nService = inject(I18nService);
   private configService = inject(ConfigService);

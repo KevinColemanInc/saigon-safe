@@ -1,9 +1,9 @@
 import { inject } from "@angular/core";
-import { combineLatest, defer, filter, map, Observable } from "rxjs";
+import { combineLatest, defer, map, Observable } from "rxjs";
 
 import { UserDecryptionOptionsServiceAbstraction } from "@bitwarden/auth/common";
-import { SharedUnlockFollowerService } from "@bitwarden/common/key-management/shared-unlock";
 import { UserId } from "@bitwarden/common/types/guid";
+import { BitwardenIcon } from "@bitwarden/components";
 import { BiometricsStatus } from "@bitwarden/key-management";
 import {
   LockComponentService,
@@ -14,7 +14,6 @@ import {
 export class WebLockComponentService implements LockComponentService {
   private readonly userDecryptionOptionsService = inject(UserDecryptionOptionsServiceAbstraction);
   private readonly webAuthnPrfUnlockService = inject(WebAuthnPrfUnlockService);
-  private readonly sharedUnlockFollowerService = inject(SharedUnlockFollowerService);
 
   constructor() {}
 
@@ -46,15 +45,8 @@ export class WebLockComponentService implements LockComponentService {
     );
   }
 
-  getBiometricsUnlockBtnIcon() {
+  getBiometricsUnlockBtnIcon(): BitwardenIcon | undefined {
     return undefined;
-  }
-
-  getExternalUnlock$(userId: UserId): Observable<void> {
-    return this.sharedUnlockFollowerService.externalUnlock$.pipe(
-      filter((id) => id === userId),
-      map((): void => undefined),
-    );
   }
 
   getAvailableUnlockOptions$(userId: UserId): Observable<UnlockOptions | null> {

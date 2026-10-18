@@ -1,10 +1,9 @@
 {
   "manifest_version": 3,
-  "minimum_chrome_version": "102.0",
-  "__chrome__minimum_chrome_version": "116.0",
+  "minimum_chrome_version": "134.0",
   "name": "__MSG_extName__",
   "short_name": "Bitwarden",
-  "version": "2026.7.7",
+  "version": "2026.10.0",
   "description": "__MSG_extDesc__",
   "default_locale": "en",
   "author": "Saigon Safe Inc.",
@@ -47,61 +46,11 @@
     "__chrome__default_popup": null,
     "__firefox__default_popup": null
   },
-  "__chrome__side_panel": {
-    "default_path": "popup/index.html?uilocation=sidebar"
-  },
   "permissions": [
     "alarms",
     "contextMenus",
     "idle",
     "scripting",
-    "storage",
-    "tabs",
-    "unlimitedStorage",
-    "webNavigation",
-    "webRequest",
-    "webRequestAuthProvider",
-    "notifications"
-  ],
-  "__chrome__permissions": [
-    "alarms",
-    "clipboardRead",
-    "clipboardWrite",
-    "contextMenus",
-    "idle",
-    "offscreen",
-    "scripting",
-    "sidePanel",
-    "storage",
-    "tabs",
-    "unlimitedStorage",
-    "webNavigation",
-    "webRequest",
-    "webRequestAuthProvider",
-    "notifications"
-  ],
-  "__edge__permissions": [
-    "alarms",
-    "contextMenus",
-    "idle",
-    "offscreen",
-    "scripting",
-    "sidePanel",
-    "storage",
-    "tabs",
-    "unlimitedStorage",
-    "webNavigation",
-    "webRequest",
-    "webRequestAuthProvider",
-    "notifications"
-  ],
-  "__opera__permissions": [
-    "alarms",
-    "contextMenus",
-    "idle",
-    "offscreen",
-    "scripting",
-    "sidePanel",
     "storage",
     "tabs",
     "unlimitedStorage",
@@ -135,6 +84,9 @@
     "pages": ["overlay/menu-button.html", "overlay/menu-list.html"]
   },
   "__firefox__sandbox": null,
+  "__chrome__side_panel": {
+    "default_path": "popup/index.html?uilocation=sidebar"
+  },
   "commands": {
     "_execute_action": {
       "suggested_key": {
@@ -189,6 +141,85 @@
       ],
       "matches": ["http://*/*", "https://*/*"]
     }
+  ],
+  "__firefox__browser_specific_settings": {
+    "gecko": {
+      "id": "firefox-extension@saigonsafe.com",
+      "data_collection_permissions": {
+        "required": [
+          "authenticationInfo",
+          "personallyIdentifyingInfo",
+          "financialAndPaymentInfo",
+          "browsingActivity",
+          "websiteActivity"
+        ]
+      },
+      "strict_min_version": "142.0"
+    }
+  },
+  "__firefox__sidebar_action": {
+    "default_title": "Saigon Safe",
+    "default_panel": "popup/index.html?uilocation=sidebar",
+    "default_icon": "images/icon19.png",
+    "open_at_install": false
+  },
+  "storage": {
+    "managed_schema": "managed_schema.json"
+  },
+  "__firefox__storage": null,
+  "__opera__sidebar_action": {
+    "default_title": "Saigon Safe",
+    "default_icon": "images/icon19.png",
+    "open_at_install": false,
+    "browser_style": false
+  },
+  "__chrome__minimum_chrome_version": "134.0",
+  "__chrome__permissions": [
+    "alarms",
+    "clipboardRead",
+    "clipboardWrite",
+    "contextMenus",
+    "idle",
+    "offscreen",
+    "scripting",
+    "sidePanel",
+    "storage",
+    "tabs",
+    "unlimitedStorage",
+    "webNavigation",
+    "webRequest",
+    "webRequestAuthProvider",
+    "notifications"
+  ],
+  "__edge__permissions": [
+    "alarms",
+    "contextMenus",
+    "idle",
+    "offscreen",
+    "scripting",
+    "sidePanel",
+    "storage",
+    "tabs",
+    "unlimitedStorage",
+    "webNavigation",
+    "webRequest",
+    "webRequestAuthProvider",
+    "notifications"
+  ],
+  "__opera__permissions": [
+    "alarms",
+    "contextMenus",
+    "idle",
+    "offscreen",
+    "scripting",
+    "sidePanel",
+    "storage",
+    "tabs",
+    "unlimitedStorage",
+    "webNavigation",
+    "webRequest",
+    "webRequestAuthProvider",
+    "notifications"
   ],
   "__chrome__web_accessible_resources": [
     {
@@ -252,36 +283,5 @@
       ],
       "matches": ["http://*/*", "https://*/*"]
     }
-  ],
-  "__firefox__browser_specific_settings": {
-    "gecko": {
-      "id": "firefox-extension@saigonsafe.com",
-      "data_collection_permissions": {
-        "required": [
-          "authenticationInfo",
-          "personallyIdentifyingInfo",
-          "financialAndPaymentInfo",
-          "browsingActivity",
-          "websiteActivity"
-        ]
-      },
-      "strict_min_version": "142.0"
-    }
-  },
-  "__firefox__sidebar_action": {
-    "default_title": "Saigon Safe",
-    "default_panel": "popup/index.html?uilocation=sidebar",
-    "default_icon": "images/icon19.png",
-    "open_at_install": false
-  },
-  "storage": {
-    "managed_schema": "managed_schema.json"
-  },
-  "__firefox__storage": null,
-  "__opera__sidebar_action": {
-    "default_title": "Saigon Safe",
-    "default_icon": "images/icon19.png",
-    "open_at_install": false,
-    "browser_style": false
-  }
+  ]
 }

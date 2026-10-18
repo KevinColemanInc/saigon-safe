@@ -1,4 +1,4 @@
 # PAM (OSS seams)
 
-This directory contains only the open source organization admin-console navigation slot
-(`org-nav-slot/`). No Privileged Access Management implementation is included in this repository.
+This directory contains the open source organization and user navigation integration slots
+(`org-nav-slot/` and `user-nav-slot/`). No commercial Privileged Access Management implementation is included in this repository.

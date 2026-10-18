@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Merged 822 upstream Bitwarden commits through `abccf1e342` (October 16, 2026), updating browser dependencies and version metadata to 2026.10.0 while retaining Saigon Safe features and its OSS-only build.
+
 - Added Secondary vault backup settings in Chrome and Firefox for one-way backups between Bitwarden cloud and self-hosted accounts, including Vaultwarden.
 - Backups re-encrypt personal items, passkeys, folders, and attachments for the secondary account, with persistent retry checkpoints, exponential backoff, and recovery from interrupted creates and uploads.
 - The primary remains the source of truth; the secondary is a best-effort backup. Both accounts must be unlocked. Organization items and Sends are excluded, and deleted primary items are retained on the secondary for recovery.

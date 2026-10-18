@@ -6,15 +6,12 @@ import { AccountService } from "@bitwarden/common/auth/abstractions/account.serv
 import { AuthService } from "@bitwarden/common/auth/abstractions/auth.service";
 import { TokenService } from "@bitwarden/common/auth/abstractions/token.service";
 import { AuthenticationStatus } from "@bitwarden/common/auth/enums/authentication-status";
-import { EncryptService } from "@bitwarden/common/key-management/crypto/abstractions/encrypt.service";
-import { EncString } from "@bitwarden/common/key-management/crypto/models/enc-string";
 import {
   Environment,
   EnvironmentService,
 } from "@bitwarden/common/platform/abstractions/environment.service";
 import { FileUploadService } from "@bitwarden/common/platform/abstractions/file-upload/file-upload.service";
 import { LogService } from "@bitwarden/common/platform/abstractions/log.service";
-import { EncArrayBuffer } from "@bitwarden/common/platform/models/domain/enc-array-buffer";
 import { UserId } from "@bitwarden/common/types/guid";
 import { UserKey } from "@bitwarden/common/types/key";
 import { CipherEncryptionService } from "@bitwarden/common/vault/abstractions/cipher-encryption.service";
@@ -26,6 +23,14 @@ import { CipherResponse } from "@bitwarden/common/vault/models/response/cipher.r
 import { AttachmentView } from "@bitwarden/common/vault/models/view/attachment.view";
 import { CipherView } from "@bitwarden/common/vault/models/view/cipher.view";
 import { KeyService } from "@bitwarden/key-management";
+// Existing encryption compatibility retained during the upstream package extraction.
+// eslint-disable-next-line no-restricted-imports
+import {
+  EncArrayBuffer,
+  EncString,
+  EncryptService,
+  LegacyCompatKeyService,
+} from "@bitwarden/legacy-crypto";
 
 import { VaultBackupSettings, VaultBackupState } from "./vault-backup-settings";
 import { VaultBackupService } from "./vault-backup.service";
@@ -46,6 +51,7 @@ describe("VaultBackupService", () => {
   const api = mock<ApiService>();
   const ciphers = mock<CipherService>();
   const keys = mock<KeyService>();
+  const legacyKeys = mock<LegacyCompatKeyService>();
   const encrypt = mock<EncryptService>();
   const uploads = mock<FileUploadService>();
   const log = mock<LogService>();
@@ -65,6 +71,7 @@ describe("VaultBackupService", () => {
       log,
       tokens,
       cipherEncryption,
+      legacyKeys,
     );
   const cipher = (id: string, name = "primary-ciphertext") =>
     new CipherResponse({ id, name, type: 1, revisionDate: revision, login: {}, collectionIds: [] });
@@ -109,7 +116,7 @@ describe("VaultBackupService", () => {
         getApiUrl: () => (id === primary ? state.primaryApi : state.secondaryApi),
       } as Environment),
     );
-    keys.getUserKey.mockResolvedValue({} as UserKey);
+    keys.userKey$.mockReturnValue(of({} as UserKey));
     ciphers.decrypt.mockImplementation(async () =>
       Object.assign(new CipherView(), { name: "plaintext-secret", id: "source" }),
     );
@@ -289,7 +296,7 @@ describe("VaultBackupService", () => {
     );
     const bytes = new Uint8Array([1, 2, 3]);
     cipherEncryption.decryptAttachmentContent.mockResolvedValue(bytes);
-    keys.makeDataEncKey.mockResolvedValue([{} as UserKey, new EncString("2.key|iv|mac")]);
+    legacyKeys.makeDataEncKey.mockResolvedValue([{} as UserKey, new EncString("2.key|iv|mac")]);
     encrypt.encryptString.mockResolvedValue(new EncString("2.filename|iv|mac"));
     encrypt.encryptFileData.mockResolvedValue({
       buffer: new Uint8Array([4, 5, 6]),

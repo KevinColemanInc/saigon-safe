@@ -1,14 +1,15 @@
 import { inject, Inject, Injectable, DOCUMENT } from "@angular/core";
 
 import { AbstractThemingService } from "@bitwarden/angular/platform/services/theming/theming.service.abstraction";
+import { AutomationDriver } from "@bitwarden/automation-driver";
 import { TwoFactorService } from "@bitwarden/common/auth/two-factor";
 import { I18nService } from "@bitwarden/common/platform/abstractions/i18n.service";
 import { LogService as LogServiceAbstraction } from "@bitwarden/common/platform/abstractions/log.service";
 import { PlatformUtilsService } from "@bitwarden/common/platform/abstractions/platform-utils.service";
 import { SdkLoadService } from "@bitwarden/common/platform/abstractions/sdk/sdk-load.service";
-import { StateService } from "@bitwarden/common/platform/abstractions/state.service";
 import { MigrationRunner } from "@bitwarden/common/platform/services/migration-runner";
 
+import { ForegroundUnlockService } from "../../key-management/unlock/foreground-unlock.service";
 import BrowserPopupUtils from "../../platform/browser/browser-popup-utils";
 import { PopupSizeService } from "../../platform/popup/layout/popup-size.service";
 import { PopupColorPaletteService } from "../../platform/popup/theming/popup-color-palette.service";
@@ -18,11 +19,11 @@ import { BrowserEnvironmentService } from "../../platform/services/browser-envir
 @Injectable()
 export class InitService {
   private sizeService = inject(PopupSizeService);
+  private automationDriver = inject(AutomationDriver);
 
   constructor(
     private platformUtilsService: PlatformUtilsService,
     private i18nService: I18nService,
-    private stateService: StateService,
     private twoFactorService: TwoFactorService,
     private logService: LogServiceAbstraction,
     private themingService: AbstractThemingService,
@@ -31,18 +32,22 @@ export class InitService {
     private sdkLoadService: SdkLoadService,
     private viewCacheService: PopupViewCacheService,
     private readonly migrationRunner: MigrationRunner,
+    private readonly unlockService: ForegroundUnlockService,
     @Inject(DOCUMENT) private document: Document,
   ) {}
 
   init() {
     return async () => {
       await this.sdkLoadService.loadAndInit();
+      this.unlockService.init();
       await this.migrationRunner.waitForCompletion(); // Browser background is responsible for migrations
       await this.i18nService.init();
       await this.browserEnvironmentService.syncManagedEnvironment();
       this.twoFactorService.init();
       await this.viewCacheService.init();
       await this.sizeService.init();
+
+      this.automationDriver.attachToGlobal(self);
 
       const htmlEl = window.document.documentElement;
       this.themingService.applyThemeChangesTo(this.document);

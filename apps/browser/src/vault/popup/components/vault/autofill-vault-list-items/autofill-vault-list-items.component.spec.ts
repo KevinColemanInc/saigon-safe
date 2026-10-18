@@ -5,7 +5,6 @@ import { mock } from "jest-mock-extended";
 import { BehaviorSubject, of } from "rxjs";
 
 import { AccountService } from "@bitwarden/common/auth/abstractions/account.service";
-import { ConfigService } from "@bitwarden/common/platform/abstractions/config/config.service";
 import { I18nService } from "@bitwarden/common/platform/abstractions/i18n.service";
 import { PlatformUtilsService } from "@bitwarden/common/platform/abstractions/platform-utils.service";
 import { GlobalStateProvider } from "@bitwarden/common/platform/state";
@@ -56,7 +55,6 @@ describe("AutofillVaultListItemsComponent", () => {
         { provide: DialogService, useValue: mock<DialogService>() },
         { provide: I18nService, useValue: { t: (key: string) => key } },
         { provide: CompactModeService, useValue: { enabled$: new BehaviorSubject(false) } },
-        { provide: ConfigService, useValue: { getFeatureFlag$: () => new BehaviorSubject(true) } },
         {
           provide: StateProvider,
           useValue: {

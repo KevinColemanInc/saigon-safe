@@ -20,8 +20,8 @@ import { SetInitialPasswordComponent } from "@bitwarden/angular/auth/password-ma
 import { canAccessFeature } from "@bitwarden/angular/platform/guard/feature-flag.guard";
 import {
   DevicesIcon,
-  TwoFactorTimeoutIcon,
-  TwoFactorAuthEmailIcon,
+  ExpiredIcon,
+  EmailCodeSentIcon,
   UserLockIcon,
   VaultIcon,
   LockIcon,
@@ -45,11 +45,13 @@ import {
 import { canAccessAutoConfirmSettings } from "@bitwarden/auto-confirm/angular";
 import { FeatureFlag } from "@bitwarden/common/enums/feature-flag.enum";
 import { AnonLayoutWrapperComponent, AnonLayoutWrapperData } from "@bitwarden/components";
+import { canActivateImportType } from "@bitwarden/importer-ui";
 import {
   LockComponent,
   ConfirmKeyConnectorDomainComponent,
   RemovePasswordComponent,
 } from "@bitwarden/key-management-ui";
+import { vaultScopeGuard } from "@bitwarden/vault";
 
 import { AuthExtensionRoute } from "../auth/popup/constants/auth-extension-route.constant";
 import { fido2AuthGuard } from "../auth/popup/guards/fido2-auth.guard";
@@ -60,6 +62,7 @@ import BrowserPopupUtils from "../platform/browser/browser-popup-utils";
 import { popupRouterCacheGuard } from "../platform/popup/view-cache/popup-router-cache.service";
 import { RouteCacheOptions } from "../platform/services/popup-view-cache-background.service";
 import { filePickerPopoutGuard } from "../tools/popup/guards/file-picker-popout.guard";
+import { importUpgradeRequiredGuard } from "../tools/popup/guards/import-upgrade-required.guard";
 import {
   atRiskPasswordAuthGuard,
   canAccessAtRiskPasswords,
@@ -81,6 +84,9 @@ import { TabsV2Component } from "./tabs-v2.component";
  */
 export interface RouteDataProperties extends RouteCacheOptions {
   elevation: RouteElevation;
+
+  /** Marks the import shell route; NoRouteReuseStrategy reuses it across its child routes. */
+  importShell?: boolean;
 
   /**
    * A boolean to indicate that the URL should not be saved in memory in the BrowserRouterService.
@@ -262,7 +268,7 @@ const routes: Routes = [
           pageTitle: {
             key: "authenticationTimeout",
           },
-          pageIcon: TwoFactorTimeoutIcon,
+          pageIcon: ExpiredIcon,
           elevation: 1,
         } satisfies RouteDataProperties & AnonLayoutWrapperData,
       },
@@ -274,7 +280,7 @@ const routes: Routes = [
     canActivate: [unauthGuardFn(), activeAuthGuard()],
     children: [{ path: "", component: NewDeviceVerificationComponent }],
     data: {
-      pageIcon: TwoFactorAuthEmailIcon,
+      pageIcon: EmailCodeSentIcon,
       pageTitle: {
         key: "verifyYourIdentity",
       },
@@ -369,6 +375,36 @@ const routes: Routes = [
     loadComponent: loadImportBrowserComponent,
     canActivate: [authGuard, filePickerPopoutGuard()],
     data: { elevation: 1 } satisfies RouteDataProperties,
+  },
+  {
+    path: "import-source-select",
+    loadComponent: () =>
+      import("../tools/popup/settings/import/import-shell-browser.component").then(
+        (m) => m.ImportShellBrowserComponent,
+      ),
+    canActivate: [authGuard, importUpgradeRequiredGuard],
+    data: { elevation: 1, importShell: true } satisfies RouteDataProperties,
+    children: [
+      {
+        path: "",
+        pathMatch: "full",
+        // Lazy load vendor icon set
+        loadComponent: () =>
+          import("../tools/popup/settings/import/import-source-select-browser.component").then(
+            (m) => m.ImportSourceSelectBrowserComponent,
+          ),
+        data: { elevation: 1 } satisfies RouteDataProperties,
+      },
+      {
+        path: ":importType",
+        loadComponent: () =>
+          import("../tools/popup/settings/import/import-controls-browser.component").then(
+            (m) => m.ImportControlsBrowserComponent,
+          ),
+        canActivate: [canActivateImportType("/import-source-select")],
+        data: { elevation: 1 } satisfies RouteDataProperties,
+      },
+    ],
   },
   {
     path: "export",
@@ -479,6 +515,16 @@ const routes: Routes = [
     data: { elevation: 1 } satisfies RouteDataProperties,
   },
   {
+    path: "share-item",
+    loadComponent: () =>
+      import("../tools/popup/share/share-item.component").then((m) => m.ShareItemComponent),
+    canActivate: [authGuard, canAccessFeature(FeatureFlag.PM34203TemporaryItemSharing)],
+    // Above "view-cipher"
+    data: { elevation: 4 } satisfies RouteDataProperties,
+  },
+  {
+    // Hosts the complementary Triage + Webmapper authoring tools; the `view`
+    // query param selects which is shown first.
     path: "autofill-triage",
     loadComponent: loadAutofillTriageComponent,
     canActivate: [authGuard],
@@ -864,6 +910,17 @@ const routes: Routes = [
         data: { elevation: 0 } satisfies RouteDataProperties,
       },
       {
+        /**
+         * The vault scoped by `:vaultId`, the segment web and desktop use. Same component and elevation
+         * as the unscoped route: a switch is the same page narrowed, not a push or a pop.
+         */
+        path: "vault/:vaultId",
+        loadComponent: loadVaultComponent,
+        canActivate: [authGuard, vaultScopeGuard],
+        canDeactivate: [clearVaultStateGuard],
+        data: { elevation: 0 } satisfies RouteDataProperties,
+      },
+      {
         path: "generator",
         loadComponent: loadCredentialGeneratorComponent,
         canActivate: [authGuard],
@@ -926,7 +983,19 @@ export class NoRouteReuseStrategy implements RouteReuseStrategy {
   }
 
   shouldReuseRoute(future: ActivatedRouteSnapshot, curr: ActivatedRouteSnapshot) {
-    return false;
+    // The import shell is reused so its progress bar persists across its child routes. Only the
+    // flagged import route carries the marker, so every other route still returns false.
+    if (future.routeConfig !== curr.routeConfig) {
+      return false;
+    }
+    // Root's routeConfig is always null; reuse it only when both sides are inside the import shell.
+    if (future.routeConfig === null) {
+      return (
+        future.firstChild?.routeConfig?.data?.["importShell"] === true &&
+        curr.firstChild?.routeConfig?.data?.["importShell"] === true
+      );
+    }
+    return future.routeConfig.data?.["importShell"] === true;
   }
 }
 

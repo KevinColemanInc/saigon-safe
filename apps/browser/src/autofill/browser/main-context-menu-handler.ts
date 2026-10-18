@@ -29,6 +29,9 @@ import { CipherType } from "@bitwarden/common/vault/enums/cipher-type";
 import { CipherView } from "@bitwarden/common/vault/models/view/cipher.view";
 import { RestrictedItemTypesService } from "@bitwarden/common/vault/services/restricted-item-types.service";
 
+import { devFlagEnabled } from "../../platform/flags";
+import { webmapperContextMenuItems } from "../webmapper/menu";
+
 import { InitContextMenuItems } from "./abstractions/main-context-menu-handler";
 
 function separatorIds() {
@@ -105,14 +108,17 @@ export class MainContextMenuHandler {
         id: nextSeparator(),
         type: "separator",
         parentId: ROOT_ID,
+        requiresDevFlag: "fillAssistDevTools",
         requiresFeatureFlag: FeatureFlag.EnableAutofillTriage,
       },
       {
         id: AUTOFILL_TRIAGE_ID,
         parentId: ROOT_ID,
         title: "Triage Autofill Issues",
+        requiresDevFlag: "fillAssistDevTools",
         requiresFeatureFlag: FeatureFlag.EnableAutofillTriage,
       },
+      ...webmapperContextMenuItems(),
     ];
   })();
   private noCardsContextMenuItems: chrome.contextMenus.CreateProperties[] = [
@@ -219,15 +225,28 @@ export class MainContextMenuHandler {
       }
       if (uniqueFlags.length) {
         items = items.filter(
-          (i) => !i.requiresFeatureFlag || enabledFlags.has(i.requiresFeatureFlag),
+          (i) =>
+            !i.requiresFeatureFlag ||
+            enabledFlags.has(i.requiresFeatureFlag) ||
+            (i.requiresDevFlag != null && devFlagEnabled(i.requiresDevFlag)),
         );
       }
+      // Dev-flag gating is synchronous and build-time; dev-only items are absent
+      // from production builds entirely.
+      items = items.filter(
+        (i) =>
+          !i.requiresDevFlag ||
+          devFlagEnabled(i.requiresDevFlag) ||
+          (i.requiresFeatureFlag != null && enabledFlags.has(i.requiresFeatureFlag)),
+      );
 
       for (const {
         // eslint-disable-next-line @typescript-eslint/no-unused-vars
         requiresUnblockedUri,
         // eslint-disable-next-line @typescript-eslint/no-unused-vars
         requiresFeatureFlag,
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        requiresDevFlag,
         ...otherOptions
       } of items) {
         await MainContextMenuHandler.create({ ...otherOptions, contexts: ["all"] });

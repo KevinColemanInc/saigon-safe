@@ -5,8 +5,6 @@ import { AccountService } from "@bitwarden/common/auth/abstractions/account.serv
 import { AuthService } from "@bitwarden/common/auth/abstractions/auth.service";
 import { TokenService } from "@bitwarden/common/auth/abstractions/token.service";
 import { AuthenticationStatus } from "@bitwarden/common/auth/enums/authentication-status";
-import { EncryptService } from "@bitwarden/common/key-management/crypto/abstractions/encrypt.service";
-import { EncString } from "@bitwarden/common/key-management/crypto/models/enc-string";
 import { EnvironmentService } from "@bitwarden/common/platform/abstractions/environment.service";
 import { FileUploadService } from "@bitwarden/common/platform/abstractions/file-upload/file-upload.service";
 import { LogService } from "@bitwarden/common/platform/abstractions/log.service";
@@ -22,6 +20,9 @@ import { AttachmentUploadDataResponse } from "@bitwarden/common/vault/models/res
 import { CipherResponse } from "@bitwarden/common/vault/models/response/cipher.response";
 import { FolderResponse } from "@bitwarden/common/vault/models/response/folder.response";
 import { KeyService } from "@bitwarden/key-management";
+// Existing encryption compatibility retained during the upstream package extraction.
+// eslint-disable-next-line no-restricted-imports
+import { EncString, EncryptService, LegacyCompatKeyService } from "@bitwarden/legacy-crypto";
 
 import { BackupEntry, VaultBackupSettings, VaultBackupState } from "./vault-backup-settings";
 
@@ -42,6 +43,7 @@ export class VaultBackupService {
     private readonly log: LogService,
     private readonly tokens: TokenService,
     private readonly cipherEncryption: CipherEncryptionService,
+    private readonly legacyKeys: LegacyCompatKeyService,
   ) {}
 
   async configure(primary: UserId, secondary: UserId, enabled: boolean) {
@@ -143,8 +145,8 @@ export class VaultBackupService {
           throw new Error("Account encryption state changed. Sync and unlock the account again.");
         }
       }
-      const sourceKey = await this.keys.getUserKey(state.primary);
-      const targetKey = await this.keys.getUserKey(state.secondary);
+      const sourceKey = await firstValueFrom(this.keys.userKey$(state.primary));
+      const targetKey = await firstValueFrom(this.keys.userKey$(state.secondary));
       if (!sourceKey || !targetKey) {
         throw new Error("Unlock both accounts to resume backup.");
       }
@@ -273,7 +275,13 @@ export class VaultBackupService {
             }
             // No primary encrypted item/attachment key may enter secondary encryption.
             view.id = remote?.id ?? "";
-            view.key = remote?.key ? new EncString(remote.key) : undefined;
+            const secondaryView = remote
+              ? await this.ciphers.decrypt(new Cipher(new CipherData(remote)), state.secondary)
+              : undefined;
+            if (secondaryView?.decryptionFailure) {
+              throw new Error("Secondary cipher could not be decrypted.");
+            }
+            view.key = secondaryView?.key;
             view.folderId = folderId;
             view.attachments = [];
             view.collectionIds = [];
@@ -377,7 +385,7 @@ export class VaultBackupService {
         throw new Error("Attachment decryption failed.");
       }
       const targetCipher = new Cipher(new CipherData(target));
-      const userKey = await this.keys.getUserKey(state.secondary);
+      const userKey = await firstValueFrom(this.keys.userKey$(state.secondary));
       const cipherKey = targetCipher.key
         ? await this.encrypt.unwrapSymmetricKey(targetCipher.key, userKey!)
         : userKey!;
@@ -404,7 +412,7 @@ export class VaultBackupService {
         content,
         state.primary,
       );
-      const dataKey = await this.keys.makeDataEncKey(cipherKey as UserKey);
+      const dataKey = await this.legacyKeys.makeDataEncKey(cipherKey as UserKey);
       const data = await (async () => {
         try {
           return await this.encrypt.encryptFileData(bytes, dataKey[0]);
