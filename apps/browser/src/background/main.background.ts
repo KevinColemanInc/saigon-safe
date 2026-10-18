@@ -402,6 +402,8 @@ import { BackgroundMemoryStorageService } from "../platform/storage/background-m
 import { BrowserStorageServiceProvider } from "../platform/storage/browser-storage-service.provider";
 import { OffscreenStorageService } from "../platform/storage/offscreen-storage.service";
 import { SyncServiceListener } from "../platform/sync/sync-service.listener";
+import { VaultBackupSettings } from "../platform/sync/vault-backup-settings";
+import { VaultBackupService } from "../platform/sync/vault-backup.service";
 import {
   BrowserSystemNotificationService,
   isNotificationsSupported,
@@ -532,6 +534,7 @@ export default class MainBackground {
   kdfConfigService: KdfConfigService;
   offscreenDocumentService: OffscreenDocumentService;
   syncServiceListener: SyncServiceListener;
+  vaultBackupService: VaultBackupService;
   browserInitialInstallService: BrowserInitialInstallService;
   defaultPasswordManagerPromptStateAccessor: DefaultPasswordManagerPromptStateAccessor;
   backgroundSyncService: BackgroundSyncService;
@@ -1242,6 +1245,21 @@ export default class MainBackground {
       messageListener,
       this.messagingService,
       this.logService,
+    );
+
+    this.vaultBackupService = new VaultBackupService(
+      new VaultBackupSettings(this.stateProvider),
+      this.accountService,
+      this.authService,
+      this.environmentService,
+      this.apiService,
+      this.cipherService,
+      this.keyService,
+      this.encryptService,
+      this.fileUploadService,
+      this.logService,
+      this.tokenService,
+      this.cipherEncryptionService,
     );
 
     this.eventUploadService = new EventUploadService(
@@ -2146,6 +2164,7 @@ export default class MainBackground {
   }
 
   private async fullSync(override = false) {
+    void this.vaultBackupService.run();
     const syncInternal = 6 * 60 * 60 * 1000; // 6 hours
     const lastSync = await this.syncService.getLastSync();
 

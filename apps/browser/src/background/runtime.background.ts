@@ -105,6 +105,8 @@ export default class RuntimeBackground {
         BiometricsCommands.CanEnableBiometricUnlock,
         "getUserPremiumStatus",
         "getUrlAutofillTargetingRules",
+        "configureVaultBackup",
+        "runVaultBackup",
       ];
 
       if (messagesWithResponse.includes(msg.command)) {
@@ -142,6 +144,12 @@ export default class RuntimeBackground {
 
   // Messages that need the chrome sender and send back a response need to be registered in this method.
   async processMessageWithSender(msg: any, sender: chrome.runtime.MessageSender) {
+    if (
+      ["configureVaultBackup", "runVaultBackup"].includes(msg.command) &&
+      !sender.url?.startsWith(chrome.runtime.getURL(""))
+    ) {
+      throw new Error("Backup configuration is only available from extension settings.");
+    }
     switch (msg.command) {
       case "triggerAutofillScriptInjection":
         await this.autofillService.injectAutofillScripts(sender.tab, sender.frameId);
@@ -220,6 +228,17 @@ export default class RuntimeBackground {
           this.billingAccountProfileStateService.hasPremiumFromAnySource$(activeUserId),
         );
         return result;
+      }
+      case "configureVaultBackup": {
+        await this.main.vaultBackupService.configure(msg.primary, msg.secondary, msg.enabled);
+        if (msg.enabled) {
+          void this.main.vaultBackupService.run();
+        }
+        return true;
+      }
+      case "runVaultBackup": {
+        await this.main.vaultBackupService.run(true);
+        return true;
       }
       case "getUrlAutofillTargetingRules": {
         // Because content scripts are injected into all _frames_, we give precedence
@@ -341,6 +360,7 @@ export default class RuntimeBackground {
         await this.main.logout(msg.expired, msg.userId);
         break;
       case "syncCompleted":
+        void this.main.vaultBackupService.run();
         if (msg.successfully) {
           setTimeout(async () => {
             await this.main.refreshMenu();
@@ -377,6 +397,7 @@ export default class RuntimeBackground {
       case "editedCipher":
       case "addedCipher":
       case "deletedCipher":
+        void this.main.vaultBackupService.run();
         await this.main.refreshMenu();
         break;
       case "bgReseedStorage": {

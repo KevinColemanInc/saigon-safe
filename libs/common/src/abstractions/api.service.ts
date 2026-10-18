@@ -104,6 +104,7 @@ export abstract class ApiService {
     hasResponse: boolean,
     apiUrl?: string | null,
     alterHeaders?: (header: Headers) => void,
+    signal?: AbortSignal,
   ): Promise<any>;
 
   /** Sends an unauthenticated API request. */
@@ -115,6 +116,7 @@ export abstract class ApiService {
     hasResponse: boolean,
     apiUrl?: string | null,
     alterHeaders?: (header: Headers) => void,
+    signal?: AbortSignal,
   ): Promise<any>;
 
   /** Sends an API request authenticated with the given users ID. */
@@ -126,6 +128,7 @@ export abstract class ApiService {
     hasResponse: boolean,
     apiUrl?: string | null,
     alterHeaders?: (headers: Headers) => void,
+    signal?: AbortSignal,
   ): Promise<any>;
 
   abstract postIdentityToken(

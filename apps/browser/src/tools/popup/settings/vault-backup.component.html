@@ -1,0 +1,87 @@
+<popup-page>
+  <popup-header
+    slot="header"
+    pageTitle="Secondary vault backup"
+    [showBackButton]="true"
+  ></popup-header>
+  <div class="tw-space-y-4">
+    <p>
+      Only the primary is guaranteed to be the source of truth. The secondary is a best-effort
+      backup.
+    </p>
+    <p>
+      Add both accounts using the account switcher first. Choose Bitwarden US/EU or a self-hosted
+      server, including Vaultwarden, when signing in. Both servers must use HTTPS.
+    </p>
+    <form [formGroup]="form" (ngSubmit)="configure(true)" class="tw-space-y-4">
+      <label class="tw-block" for="backup-primary">Primary — source of truth</label>
+      <select
+        id="backup-primary"
+        formControlName="primary"
+        class="tw-w-full tw-rounded tw-border tw-bg-background tw-p-2"
+      >
+        <option value="">Choose an account</option>
+        @for (account of options(); track account.id) {
+          <option [value]="account.id">{{ account.label }}</option>
+        }
+      </select>
+      <label class="tw-block" for="backup-secondary">Secondary — best-effort backup</label>
+      <select
+        id="backup-secondary"
+        formControlName="secondary"
+        class="tw-w-full tw-rounded tw-border tw-bg-background tw-p-2"
+      >
+        <option value="">Choose an account</option>
+        @for (account of options(); track account.id) {
+          <option [value]="account.id">{{ account.label }}</option>
+        }
+      </select>
+      <p>
+        Unlock both accounts to back up personal items, passkeys, folders and attachments.
+        Organization items and Sends are excluded. Deleted primary items and removed attachments are
+        retained on the secondary for recovery.
+      </p>
+      <p>
+        Backups run while the browser is running, at startup, after sync and every five minutes.
+        Failures retry automatically. Edits to managed backup items are overwritten from the
+        primary; unrelated secondary items are preserved.
+      </p>
+      <button
+        bitButton
+        buttonType="primary"
+        type="submit"
+        [disabled]="
+          busy() ||
+          !form.value.primary ||
+          !form.value.secondary ||
+          form.value.primary === form.value.secondary
+        "
+      >
+        Enable backup
+      </button>
+    </form>
+    @if (state$ | async; as state) {
+      <p role="status">{{ state.enabled ? "Enabled" : "Paused" }}. {{ state.message }}</p>
+      @if (state.lastSuccess) {
+        <p>Last successful backup: {{ state.lastSuccess | date: "medium" }}</p>
+      }
+      @if (state.nextAttempt && state.enabled) {
+        <p>Retry eligible after: {{ state.nextAttempt | date: "medium" }}</p>
+      }
+      <button bitButton type="button" [disabled]="busy() || !state.enabled" (click)="retry()">
+        Back up now
+      </button>
+      <button
+        bitButton
+        type="button"
+        [disabled]="busy() || !state.enabled"
+        (click)="configure(false)"
+      >
+        Pause backup
+      </button>
+    }
+    @if (error()) {
+      <p role="alert">{{ error() }}</p>
+    }
+  </div>
+</popup-page>

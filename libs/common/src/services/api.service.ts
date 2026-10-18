@@ -150,7 +150,7 @@ export class ApiService implements ApiServiceAbstraction {
     private appIdService: AppIdService,
     private refreshAccessTokenErrorCallback: () => void,
     private logService: LogService,
-    private logoutCallback: (logoutReason: LogoutReason) => Promise<void>,
+    private logoutCallback: (logoutReason: LogoutReason, userId?: UserId) => Promise<void>,
     private vaultTimeoutSettingsService: VaultTimeoutSettingsService,
     private readonly accountService: AccountService,
     private readonly httpOperations: HttpOperations,
@@ -1570,7 +1570,7 @@ export class ApiService implements ApiServiceAbstraction {
       );
       return refreshedTokens.accessToken;
     } else {
-      const error = await this.handleTokenRefreshRequestError(response);
+      const error = await this.handleTokenRefreshRequestError(response, userId);
       return Promise.reject(error);
     }
   }
@@ -1624,6 +1624,7 @@ export class ApiService implements ApiServiceAbstraction {
     hasResponse: boolean,
     apiUrl?: string | null,
     alterHeaders?: (headers: Headers) => void,
+    signal?: AbortSignal,
   ): Promise<any> {
     // We assume that if there is a UserId making the request, it is also an authenticated
     // request and we will attempt to add an access token to the request.
@@ -1647,6 +1648,7 @@ export class ApiService implements ApiServiceAbstraction {
       alterHeaders,
     );
 
+    request.signal = signal;
     let response = await this.fetch(this.httpOperations.createRequest(requestUrl, request));
 
     // First, check to see if we were making an authenticated request and received an Unauthorized (401)
@@ -1668,6 +1670,7 @@ export class ApiService implements ApiServiceAbstraction {
         body,
         alterHeaders,
       );
+      request.signal = signal;
       response = await this.fetch(this.httpOperations.createRequest(requestUrl, request));
     }
 
@@ -1692,7 +1695,7 @@ export class ApiService implements ApiServiceAbstraction {
       const blob = await response.blob();
       return { blob, fileName };
     } else if (!responseIsSuccess && response.status !== HttpStatusCode.NoContent) {
-      const error = await this.handleApiRequestError(response, userIdMakingRequest != null);
+      const error = await this.handleApiRequestError(response, userIdMakingRequest ?? false);
       return Promise.reject(error);
     }
   }
@@ -1815,14 +1818,18 @@ export class ApiService implements ApiServiceAbstraction {
    */
   private async handleApiRequestError(
     response: Response,
-    userIsAuthenticated: boolean,
+    userIsAuthenticated: boolean | UserId,
   ): Promise<ErrorResponse> {
     if (
       userIsAuthenticated &&
       (response.status === HttpStatusCode.Unauthorized ||
         response.status === HttpStatusCode.Forbidden)
     ) {
-      await this.logoutCallback("invalidAccessToken");
+      if (typeof userIsAuthenticated === "string") {
+        await this.logoutCallback("invalidAccessToken", userIsAuthenticated);
+      } else {
+        await this.logoutCallback("invalidAccessToken");
+      }
     }
 
     const responseJson = await this.getJsonResponse(response);
@@ -1839,14 +1846,17 @@ export class ApiService implements ApiServiceAbstraction {
    * @param response The response from the token refresh request.
    * @returns An ErrorResponse with a message based on the response status.
    */
-  private async handleTokenRefreshRequestError(response: Response): Promise<ErrorResponse> {
+  private async handleTokenRefreshRequestError(
+    response: Response,
+    userId?: UserId,
+  ): Promise<ErrorResponse> {
     const responseJson = await this.getJsonResponse(response);
 
     // IdentityServer will return an invalid_grant response if the refresh token has expired.
     // This means that the user's session has expired, and they need to log out.
     // We issue the logoutCallback() to log the user out through messaging.
     if (response.status === HttpStatusCode.BadRequest && responseJson?.error === "invalid_grant") {
-      await this.logoutCallback("sessionExpired");
+      await this.logoutCallback("sessionExpired", userId);
     }
 
     return new ErrorResponse(responseJson, response.status, true);

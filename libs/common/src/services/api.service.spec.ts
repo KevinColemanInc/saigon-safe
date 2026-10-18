@@ -122,10 +122,12 @@ describe("ApiService", () => {
 
       sut.nativeFetch = nativeFetch;
 
-      const response = await sut.send("GET", "/something", null, true, true, null, null);
+      const signal = new AbortController().signal;
+      const response = await sut.send("GET", "/something", null, true, true, null, null, signal);
 
       expect(nativeFetch).toHaveBeenCalledTimes(1);
       const request = nativeFetch.mock.calls[0][0];
+      expect(request.signal).toBe(signal);
       expect(request.url).toBe("https://authed.example.com/something");
       // This should get set for users of send
       expect(request.cache).toBe("no-store");
@@ -1018,7 +1020,7 @@ describe("ApiService", () => {
       ).rejects.toMatchObject({ message: "Still Unauthorized" });
 
       expect(nativeFetch).toHaveBeenCalledTimes(3);
-      expect(logoutCallback).toHaveBeenCalledWith("invalidAccessToken");
+      expect(logoutCallback).toHaveBeenCalledWith("invalidAccessToken", testActiveUser);
     });
 
     it("handles concurrent requests that both receive 401 and share token refresh", async () => {
@@ -1169,49 +1171,52 @@ describe("ApiService", () => {
   });
 
   describe("When 403 Forbidden response is received from API request", () => {
-    it("logs out the authenticated user", async () => {
-      environmentService.getEnvironment$.calledWith(testActiveUser).mockReturnValue(
-        of({
-          getApiUrl: () => "https://example.com",
-        } satisfies Partial<Environment> as Environment),
-      );
+    it.each([testActiveUser, testInactiveUser])(
+      "logs out only the requested user %s",
+      async (requestUser) => {
+        environmentService.getEnvironment$.calledWith(requestUser).mockReturnValue(
+          of({
+            getApiUrl: () => "https://example.com",
+          } satisfies Partial<Environment> as Environment),
+        );
 
-      httpOperations.createRequest.mockImplementation((url, request) => {
-        return {
-          url: url,
-          cache: request.cache,
-          credentials: request.credentials,
-          method: request.method,
-          mode: request.mode,
-          signal: request.signal,
-          headers: new Headers(request.headers),
-        } satisfies Partial<Request> as unknown as Request;
-      });
+        httpOperations.createRequest.mockImplementation((url, request) => {
+          return {
+            url: url,
+            cache: request.cache,
+            credentials: request.credentials,
+            method: request.method,
+            mode: request.mode,
+            signal: request.signal,
+            headers: new Headers(request.headers),
+          } satisfies Partial<Request> as unknown as Request;
+        });
 
-      tokenService.getAccessToken.calledWith(testActiveUser).mockResolvedValue("valid_token");
-      tokenService.tokenNeedsRefresh.calledWith(testActiveUser).mockResolvedValue(false);
+        tokenService.getAccessToken.calledWith(requestUser).mockResolvedValue("valid_token");
+        tokenService.tokenNeedsRefresh.calledWith(requestUser).mockResolvedValue(false);
 
-      const nativeFetch = jest.fn<Promise<Response>, [request: Request]>();
+        const nativeFetch = jest.fn<Promise<Response>, [request: Request]>();
 
-      nativeFetch.mockImplementation((request) => {
-        return Promise.resolve({
-          ok: false,
-          status: 403,
-          json: () => Promise.resolve({ message: "Forbidden" }),
-          headers: new Headers({
-            "content-type": "application/json",
-          }),
-        } satisfies Partial<Response> as Response);
-      });
+        nativeFetch.mockImplementation((request) => {
+          return Promise.resolve({
+            ok: false,
+            status: 403,
+            json: () => Promise.resolve({ message: "Forbidden" }),
+            headers: new Headers({
+              "content-type": "application/json",
+            }),
+          } satisfies Partial<Response> as Response);
+        });
 
-      sut.nativeFetch = nativeFetch;
+        sut.nativeFetch = nativeFetch;
 
-      await expect(
-        async () => await sut.send("GET", "/something", null, true, true, null, null),
-      ).rejects.toMatchObject({ message: "Forbidden" });
+        await expect(
+          async () => await sut.send("GET", "/something", null, requestUser, true, null, null),
+        ).rejects.toMatchObject({ message: "Forbidden" });
 
-      expect(logoutCallback).toHaveBeenCalledWith("invalidAccessToken");
-    });
+        expect(logoutCallback).toHaveBeenCalledWith("invalidAccessToken", requestUser);
+      },
+    );
 
     it("does not attempt to log out unauthenticated user", async () => {
       environmentService.environment$ = of({

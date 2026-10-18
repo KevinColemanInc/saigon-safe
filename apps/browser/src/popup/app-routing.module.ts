@@ -418,6 +418,13 @@ const routes: Routes = [
     data: { elevation: 1 } satisfies RouteDataProperties,
   },
   {
+    path: "vault-backup",
+    loadComponent: () =>
+      import("../tools/popup/settings/vault-backup.component").then((m) => m.VaultBackupComponent),
+    canActivate: [authGuard],
+    data: { elevation: 1 } satisfies RouteDataProperties,
+  },
+  {
     path: "folders",
     loadComponent: loadFoldersComponent,
     canActivate: [authGuard],
