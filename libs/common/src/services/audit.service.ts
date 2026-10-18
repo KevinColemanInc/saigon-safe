@@ -116,9 +116,19 @@ export class AuditService implements AuditServiceAbstraction {
       throw new Error(`Pwned Passwords request failed with status ${response.status}.`);
     }
     const leakedHashes = await response.text();
-    const match = new RegExp(`^${hashEnding}:(\\d+)`, "m").exec(leakedHashes);
+    const lines = leakedHashes.trim().split(/\r?\n/);
+    if (
+      !lines.every(
+        (line) =>
+          /^[A-F0-9]{35}:\d+$/.test(line) && Number.isSafeInteger(Number(line.split(":")[1])),
+      )
+    ) {
+      // Captive portals and proxies can return an error document with HTTP 200.
+      throw new Error("Invalid Pwned Passwords range response.");
+    }
+    const match = lines.find((line) => line.split(":")[0] === hashEnding);
 
-    return match != null ? parseInt(match[1], 10) : 0;
+    return match != null ? Number(match.split(":")[1]) : 0;
   }
 
   /** Builds the k-anonymity range request: only the first 5 hash characters leave the client. */

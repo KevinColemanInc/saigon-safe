@@ -8,12 +8,21 @@ import { AuditService, RangeRequestTimeoutMs } from "./audit.service";
 
 jest.useFakeTimers();
 
-// Polyfill global Request for Jest environment if not present
-if (typeof global.Request === "undefined") {
+const matchingSuffix = "CDDEEFF".padEnd(35, "0");
+const otherSuffix = "D".repeat(35);
+const validRange = `${matchingSuffix}:4\n${otherSuffix}:2\n${"1".repeat(35)}:0`;
+
+// Keep the request stub in the same realm as jsdom's AbortSignal. Node's native Request
+// rejects jsdom signals, even though both APIs work together in an actual browser.
+const originalRequest = global.Request;
+beforeAll(() => {
   global.Request = jest.fn((input: string | URL, init?: RequestInit) => {
     return { url: typeof input === "string" ? input : input.toString(), ...init };
   }) as any;
-}
+});
+afterAll(() => {
+  global.Request = originalRequest;
+});
 
 /** Typed view of the protected members the concurrency test needs to spy on. */
 type AuditServiceInternals = {
@@ -48,13 +57,17 @@ describe("AuditService", () => {
 
   beforeEach(() => {
     mockCrypto = {
-      hash: jest.fn().mockResolvedValue(new Uint8Array([0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff])),
+      hash: jest
+        .fn()
+        .mockResolvedValue(
+          new Uint8Array([0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, ...Array(14).fill(0)]),
+        ),
     } as unknown as jest.Mocked<CryptoFunctionService>;
 
     mockApi = {
       nativeFetch: jest.fn().mockResolvedValue({
         ok: true,
-        text: jest.fn().mockResolvedValue(`CDDEEFF:4\nDDEEFF:2\n123456:1`),
+        text: jest.fn().mockResolvedValue(validRange),
       }),
     } as unknown as jest.Mocked<ApiService>;
 
@@ -131,35 +144,44 @@ describe("AuditService", () => {
   });
 
   it.each([
-    ["LF", "CDDEEFF:4\nDDEEFF:2\n123456:1"],
-    ["CRLF", "CDDEEFF:4\r\nDDEEFF:2\r\n123456:1"],
-    ["not the first line", "DDEEFF:2\r\nCDDEEFF:4\r\n123456:1"],
+    ["LF", validRange],
+    ["CRLF", validRange.replace(/\n/g, "\r\n")],
+    ["not the first line", validRange.split("\n").reverse().join("\r\n")],
   ])("should read the leak count from a %s response", async (_label, body) => {
-    mockApi.nativeFetch.mockResolvedValueOnce({
+    mockApi.nativeFetch.mockResolvedValue({
       ok: true,
       text: jest.fn().mockResolvedValue(body),
     } as unknown as Response);
 
     await expect(auditService.passwordLeaked("password")).resolves.toBe(4);
+    await expect(auditService.passwordLeakedStrict("password")).resolves.toBe(4);
   });
 
-  it("should not match a hash suffix that appears mid-line", async () => {
-    // Counts and suffixes are only distinguishable by position, so the match has to be anchored to
-    // the start of a line.
+  it("rejects malformed hash suffixes instead of matching a substring", async () => {
     mockApi.nativeFetch.mockResolvedValueOnce({
       ok: true,
-      text: jest.fn().mockResolvedValue("AACDDEEFF:99\r\nCDDEEFF:4"),
+      text: jest.fn().mockResolvedValue(`AA${matchingSuffix}:99\r\n${matchingSuffix}:4`),
     } as unknown as Response);
 
-    await expect(auditService.passwordLeakedStrict("password")).resolves.toBe(4);
+    await expect(auditService.passwordLeakedStrict("password")).rejects.toThrow(
+      "Invalid Pwned Passwords",
+    );
   });
 
   it("should report not exposed when the hash is absent from the range", async () => {
     mockApi.nativeFetch.mockResolvedValueOnce({
       ok: true,
-      text: jest.fn().mockResolvedValue("DDEEFF:2\r\n123456:1"),
+      text: jest.fn().mockResolvedValue(`${otherSuffix}:2\r\n${"1".repeat(35)}:0`),
     } as unknown as Response);
 
+    await expect(auditService.passwordLeakedStrict("password")).resolves.toBe(0);
+  });
+
+  it("ignores a matching padding entry with a zero count", async () => {
+    mockApi.nativeFetch.mockResolvedValueOnce({
+      ok: true,
+      text: jest.fn().mockResolvedValue(`${matchingSuffix}:0\r\n${otherSuffix}:12`),
+    } as unknown as Response);
     await expect(auditService.passwordLeakedStrict("password")).resolves.toBe(0);
   });
 
@@ -174,6 +196,19 @@ describe("AuditService", () => {
 
     await expect(auditService.passwordLeakedStrict("password")).rejects.toThrow("status 429");
   });
+
+  it.each(["", "<html>Proxy error</html>", "ABC:NaN", "ABC:9007199254740992", "ABC:4oops"])(
+    "rejects malformed successful responses instead of reporting a clean password: %s",
+    async (body) => {
+      mockApi.nativeFetch.mockResolvedValueOnce({
+        ok: true,
+        text: jest.fn().mockResolvedValue(body),
+      } as unknown as Response);
+      await expect(auditService.passwordLeakedStrict("password")).rejects.toThrow(
+        "Invalid Pwned Passwords",
+      );
+    },
+  );
 
   it("should keep reporting not exposed on a failed range request from passwordLeaked", async () => {
     mockApi.nativeFetch.mockResolvedValueOnce({

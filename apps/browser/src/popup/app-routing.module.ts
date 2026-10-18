@@ -454,6 +454,15 @@ const routes: Routes = [
     data: { elevation: 1 } satisfies RouteDataProperties,
   },
   {
+    path: "password-exposure",
+    loadComponent: () =>
+      import("../tools/popup/settings/password-exposure.component").then(
+        (m) => m.PasswordExposureComponent,
+      ),
+    canActivate: [authGuard],
+    data: { elevation: 1, doNotSaveUrl: true } satisfies RouteDataProperties,
+  },
+  {
     path: "vault-backup",
     loadComponent: () =>
       import("../tools/popup/settings/vault-backup.component").then((m) => m.VaultBackupComponent),

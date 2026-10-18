@@ -22,6 +22,7 @@ This repository houses all Bitwarden client applications except the mobile appli
 - A default email setting for generated logins, with automatic fallback to your most-used username.
 - Extra popup appearance controls such as theme, color palette, width, compact mode, and animations.
 - A hidden `Search PIN` field for exact-match vault lookup without exposing the value in visible notes.
+- A free **Settings → Password exposure** review in Chrome and Firefox. Checks accessible login passwords against Have I Been Pwned using padded hash-prefix lookups, prioritizes exposed logins, and distinguishes failed checks from passwords with no known match. Passwords and full hashes never leave the client. Results stay in memory on the review page and clear on vault changes, locking, or account switching; protected/restricted logins, archived items, and trash are excluded.
 - Fewer upgrade, install-extension, and welcome nags in the browser, web, and desktop apps.
 
 Please refer to the [Clients section](https://contributing.bitwarden.com/getting-started/clients/) of the [Contributing Documentation](https://contributing.bitwarden.com/) for build instructions, recommended tooling, code style tips, and lots of other great information to get you started.

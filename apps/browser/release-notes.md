@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a free Password exposure page in Chrome and Firefox settings using Have I Been Pwned's padded hash-range API. Exposed logins appear first with investigation guidance and review links; failed or interrupted checks remain unknown and can be retried. Results are held only in memory and cleared on vault/account changes or locking.
+
 - Merged 822 upstream Bitwarden commits through `abccf1e342` (October 16, 2026), updating browser dependencies and version metadata to 2026.10.0 while retaining Saigon Safe features and its OSS-only build.
 
 - Added Secondary vault backup settings in Chrome and Firefox for one-way backups between Bitwarden cloud and self-hosted accounts, including Vaultwarden.
